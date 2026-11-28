@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/style.css?v=51" />
+  <link rel="stylesheet" href="./css/style.css?v=63" />
   <style>
     html, body, #app, #canvas-wrap, #playfield, #game-canvas {
       background: #070d18;
@@ -26,13 +26,13 @@
 <body>
   <div id="app">
     <header id="hud">
-      <button id="btn-jobs" type="button" aria-label="Jobs">
+      <button id="btn-jobs" type="button" aria-label="Jobs" aria-expanded="false" aria-controls="jobs-blind">
         Jobs <span id="job-pip">0</span>
       </button>
       <span id="sector-badge">S1 Alpha</span>
       <div class="hud-money" title="Cash and income per second">
         <div class="hud-cash">$<span id="stat-credits">0</span></div>
-        <div class="hud-rate">$<span id="stat-rate">0.0</span>/s</div>
+        <div class="hud-rate">$<span id="stat-rate">0.0</span>/s · <span id="stat-cargo">0/2</span></div>
       </div>
       <button id="btn-speed" type="button" aria-pressed="false" title="Toggle 2x speed">1x</button>
       <button id="btn-settings" type="button" aria-label="Settings" title="Settings">
@@ -41,6 +41,20 @@
         </svg>
       </button>
     </header>
+
+    <div id="jobs-blind" data-open="0" aria-hidden="true">
+      <button type="button" id="jobs-scrim" tabindex="-1" aria-label="Close jobs"></button>
+      <section id="jobs-panel" role="dialog" aria-labelledby="jobs-title" aria-modal="true">
+        <div class="jobs-head">
+          <h2 id="jobs-title">Job board</h2>
+          <button type="button" id="jobs-close" class="ghost">Close</button>
+        </div>
+        <div id="jobs-board"></div>
+        <button type="button" id="jobs-handle" aria-label="Retract job board">
+          <span class="jobs-slat" aria-hidden="true"></span>
+        </button>
+      </section>
+    </div>
 
     <div id="canvas-wrap">
       <div id="playfield">
@@ -84,7 +98,6 @@
         <button type="button" class="tab hidden" data-tab="sector">Claim</button>
       </nav>
       <div id="sheet-body">
-        <div id="jobs-board"></div>
         <div id="tab-tap" class="tab-page active"></div>
         <div id="tab-fleet" class="tab-page"></div>
         <div id="tab-haul" class="tab-page"></div>
@@ -133,8 +146,13 @@
         <p class="settings-copy">Ricochet Mining Co.</p>
       </div>
       <div class="settings-card">
-        <h3>Your stats</h3>
+        <h3>Company rank</h3>
+        <p id="stat-rank" class="settings-copy">Rookie Claim</p>
         <p id="stat-ledger" class="settings-copy"></p>
+      </div>
+      <div class="settings-card">
+        <h3>Commendations</h3>
+        <ul id="stat-milestones" class="mile-list"></ul>
       </div>
       <div class="settings-card danger">
         <h3>Danger zone</h3>
@@ -218,6 +236,6 @@
       document.body.appendChild(box);
     });
   </script>
-  <script type="module" src="./js/main.js?v=51"></script>
+  <script type="module" src="./js/main.js?v=63"></script>
 </body>
 </html>

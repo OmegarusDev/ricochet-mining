@@ -11,7 +11,7 @@ import {
   zeroUpgrades,
   applyTuningToUpgrades
 } from '../ui/Upgrades.js';
-import { TUNING, hpMult, rockBite } from './Tuning.js?v=50';
+import { TUNING, hpMult, rockBite } from './Tuning.js';
 
 export function geometricSum(base, scale, levels) {
   if (levels <= 0) {
@@ -83,7 +83,7 @@ export function snapshot(upgrades, sectorLevel, event = null, opts = {}) {
   const rocks = Math.max(1, Math.round(d.maxAsteroids * (killRate > spawnRate ? fill : 1)));
   const ttk = fieldDps > 0 ? (belt.hp * Math.max(1, rocks)) / fieldDps : Infinity;
   const chips = belt.yieldCount * d.richVeins;
-  const chipValue = belt.value * d.oreValueMult;
+  const chipValue = belt.value * d.oreValueMult * d.payMult;
   const leakHits = tapping ? 1 / Math.max(0.05, d.tapInterval) : 0;
   const leakOre =
     d.chipLeakChance > 0
@@ -143,7 +143,7 @@ function bestBuy(upgrades, sectorLevel, credits, tapping) {
     if (def.hidden || level >= def.maxLevel || !isUnlocked(def, upgrades)) {
       continue;
     }
-    if (def.id === 'asteroid_max' && def.effect(level) >= TUNING.fieldCap) {
+    if (def.id === 'more_rocks' && def.effect(level) >= TUNING.fieldCap) {
       continue;
     }
     const cost = upgradeCost(def, level);
@@ -153,10 +153,10 @@ function bestBuy(upgrades, sectorLevel, credits, tapping) {
     const delta = then.orePerSec - now.orePerSec;
     const wait = cost / Math.max(now.orePerSec, 0.08);
     let score = delta <= 0 ? 0 : delta / cost;
-    if (def.id === 'asteroid_max' && now.maxAsteroids < TUNING.fieldCap) {
+    if (def.id === 'more_rocks' && now.maxAsteroids < TUNING.fieldCap) {
       score = Math.max(score, ((TUNING.fieldCap - now.maxAsteroids) * 0.018) / cost);
     }
-    if (def.id === 'asteroid_spawn_rate' && now.spawnDelay > TUNING.spawnFloor + 0.02) {
+    if (def.id === 'rocks_sooner' && now.spawnDelay > TUNING.spawnFloor + 0.02) {
       const hunger = now.bottleneck === 'spawn' || now.bottleneck === 'shatter' ? 0.05 : 0.02;
       score = Math.max(score, hunger / cost);
     }

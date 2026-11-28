@@ -39,6 +39,11 @@ export const TUNING = {
   probeSpeedPerLevel: 13,
   startLaunchCost: 10,
   launchCostGrowth: 1,
+  manualLaunchStart: 10,
+  manualLaunchFloor: 0.1,
+  manualLaunchMaxLevel: 16,
+  manualLaunchBaseCost: 80,
+  manualLaunchScale: 1.32,
 
   surveyStart: 400,
   surveyPerLevel: 80,
@@ -122,4 +127,12 @@ export function launchFee(liveCount, discount) {
   const n = Math.max(0, liveCount);
   const raw = TUNING.startLaunchCost * Math.pow(1 + TUNING.launchCostGrowth, n);
   return Math.max(1, Math.floor(raw * (1 - (discount || 0))));
+}
+
+export function manualLaunchDelay(level) {
+  const maxLv = Math.max(1, TUNING.manualLaunchMaxLevel);
+  const t = Math.min(1, Math.max(0, level) / maxLv);
+  const start = TUNING.manualLaunchStart;
+  const floor = TUNING.manualLaunchFloor;
+  return start * Math.pow(floor / start, t);
 }

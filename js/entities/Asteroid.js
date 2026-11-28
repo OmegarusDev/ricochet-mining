@@ -1,6 +1,6 @@
 import { Vector2D } from '../engine/Vector2D.js';
-import { rockBite } from '../sim/Tuning.js?v=50';
-import { pickAsteroidTier } from '../ui/Upgrades.js';
+import { rockBite } from '../sim/Tuning.js';
+import { pickAsteroidTier } from '../content/Rocks.js';
 
 function randRange(min, max) {
   return min + Math.random() * (max - min);
@@ -165,19 +165,20 @@ function buildSpalls(vertices, rng) {
 let nextAsteroidId = 1;
 
 export class Asteroid {
-  constructor({ pos, tier, hpMult = 1, driftSpeed = 0, incomeMult = 1 }) {
+  constructor({ pos, tier, hpMult = 1, driftSpeed = 0, incomeMult = 1, elite = false }) {
     this.id = nextAsteroidId++;
     this.pos = pos;
     this.tier = tier;
-    this.radius = tier.radius;
+    this.elite = Boolean(elite);
+    this.radius = tier.radius * (this.elite ? 1.14 : 1);
     this.color = tier.color;
     this.strokeColor = lightenHex(tier.color);
     this.shadeColor = darkenHex(tier.color, 0.45);
-    this.maxHp = tier.baseHp * hpMult;
+    this.maxHp = tier.baseHp * hpMult * (this.elite ? 2.65 : 1);
     this.hp = this.maxHp;
-    this.bite = rockBite(tier.baseHp, incomeMult);
-    this.yieldCount = tier.yield;
-    this.unitValue = tier.unitValue;
+    this.bite = rockBite(tier.baseHp, incomeMult) * (this.elite ? 1.35 : 1);
+    this.yieldCount = tier.yield + (this.elite ? 1 : 0);
+    this.unitValue = tier.unitValue * (this.elite ? 3.15 : 1);
     this.rotation = randRange(0, Math.PI * 2);
     this.spin = randRange(-0.35, 0.35);
     this.vertices = Asteroid.buildVertices(this.radius);
@@ -218,7 +219,8 @@ export class Asteroid {
     existing = [],
     rareBias = 0,
     driftSpeed = 0,
-    incomeMult = 1
+    incomeMult = 1,
+    elite = false
   ) {
     const tier = pickAsteroidTier(sectorLevel, rareBias);
     const margin = tier.radius + 8;
@@ -239,7 +241,7 @@ export class Asteroid {
     if (!pos) {
       pos = new Vector2D(playfield.width * 0.5, playfield.height * 0.35);
     }
-    return new Asteroid({ pos, tier, hpMult, driftSpeed, incomeMult });
+    return new Asteroid({ pos, tier, hpMult, driftSpeed, incomeMult, elite });
   }
 
   noteHit() {
@@ -284,9 +286,9 @@ export class Asteroid {
     return fill;
   }
 
-  draw(ctx, playfield) {
+  draw(ctx, playfield, scan = {}) {
     const damage = this.damageFrac();
-    const rare = ['gold', 'platinum', 'dark', 'void', 'horizon'].includes(this.tier.id);
+    const rare = ['gold', 'platinum', 'dark', 'void', 'horizon'].includes(this.tier.id) || this.elite;
     let wrapFade = 1;
     if (playfield) {
       const overhang = Math.max(
@@ -372,5 +374,44 @@ export class Asteroid {
     ctx.strokeStyle = this.strokeColor;
     ctx.stroke();
     ctx.restore();
+
+    if (this.elite) {
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 4]);
+      ctx.arc(this.pos.x, this.pos.y, this.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const showBar = this.elite || damage > 0.04 || (scan.level || 0) >= 1;
+    if (showBar) {
+      const bw = Math.max(22, this.radius * 1.65);
+      const x = this.pos.x - bw / 2;
+      const y = this.pos.y - this.radius - 9;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillRect(x, y, bw, 4);
+      ctx.fillStyle = this.elite ? '#fbbf24' : '#38bdf8';
+      ctx.fillRect(x, y, bw * Math.max(0, 1 - damage), 4);
+    }
+    const scanLv = scan.level || 0;
+    if (scanLv >= 2 || this.elite) {
+      ctx.fillStyle = this.elite ? '#fde68a' : 'rgba(226, 232, 240, 0.88)';
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const bits = [this.elite ? 'ELITE' : null, scanLv >= 2 ? this.tier.name : null];
+      if (scanLv >= 3) {
+        bits.push(`$${this.unitValue.toFixed(1)}`);
+      }
+      if (scanLv >= 4) {
+        bits.push(`bite ${Math.round(this.bite)}`);
+      }
+      const label = bits.filter(Boolean).join(' · ');
+      if (label) {
+        ctx.fillText(label, this.pos.x, this.pos.y - this.radius - (showBar ? 12 : 6));
+      }
+    }
   }
 }

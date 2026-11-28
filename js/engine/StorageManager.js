@@ -1,4 +1,4 @@
-import { derivedStats, zeroUpgrades } from '../ui/Upgrades.js';
+import { derivedStats, mergeUpgrades, zeroUpgrades } from '../ui/Upgrades.js';
 import { emptyJobs, fillJobs } from '../content/Campaign.js';
 
 export const SAVE_KEY = 'RICOCHET_MINING_SAVE_V4';
@@ -38,7 +38,9 @@ export function defaultState() {
       viewPan: 0,
       viewZoom: 0,
       viewRecenter: 0,
-      viewLessons: 0
+      viewLessons: 0,
+      elitesBroken: 0,
+      warps: 0
     },
     flags: {
       tapped: false,
@@ -62,14 +64,14 @@ function mergeState(raw) {
     credits: Number.isFinite(raw.credits) ? raw.credits : 0,
     totalOreHarvested: Number.isFinite(raw.totalOreHarvested) ? raw.totalOreHarvested : 0,
     sectorLevel: Number.isFinite(raw.sectorLevel) ? raw.sectorLevel : 1,
-    upgrades: { ...base.upgrades, ...(raw.upgrades || {}) },
+    upgrades: mergeUpgrades(raw.upgrades),
     settings: { ...base.settings, ...(raw.settings || {}) },
     stats: { ...base.stats, ...(raw.stats || {}) },
     flags: { ...base.flags, ...(raw.flags || {}) },
     jobs: raw.jobs && Array.isArray(raw.jobs.slots) ? { ...emptyJobs(), ...raw.jobs } : emptyJobs(),
     milestones: Array.isArray(raw.milestones) ? raw.milestones : []
   };
-  merged.stats.drillLicenses = merged.stats.drillLicenses || merged.upgrades.drone_max_count || 0;
+  merged.stats.drillLicenses = merged.stats.drillLicenses || merged.upgrades.drone_license || 0;
   if (typeof merged.jobs.tutorialIndex !== 'number') {
     merged.jobs.tutorialIndex = 0;
   }
@@ -95,7 +97,12 @@ export function applyOfflineGains(state) {
     ? (1 / stats.autoDeployInterval) * (stats.droneDamage / 60)
     : 0;
   const estimatedGains =
-    dtSim * (tapPart + dronePart) * stats.sectorMult * stats.oreValueMult * stats.offlineEff;
+    dtSim *
+    (tapPart + dronePart) *
+    stats.sectorMult *
+    stats.oreValueMult *
+    stats.payMult *
+    stats.offlineEff;
   state.credits += estimatedGains;
   state.totalOreHarvested += estimatedGains;
   state.stats.lifetimeCredits += estimatedGains;

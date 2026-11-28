@@ -23,6 +23,7 @@ export class CollectorDrone {
     this.targetParticle = null;
     this.cargo = [];
     this.unloadAcc = 0;
+    this.forcedReturn = false;
   }
 
   applyStats({ maxSpeed, magnetRadius, capacity }) {
@@ -57,8 +58,15 @@ export class CollectorDrone {
     this.steerRate = stats.steerRate || 8;
     const returnBoost = stats.returnBoost || 1;
     const magnetScale = nearDepot ? 1 + (stats.depotPull || 0) : 1;
+    if (this.used <= 0) {
+      this.forcedReturn = false;
+    }
 
-    if (this.full || (this.used > 0 && live.length === 0)) {
+    if (this.forcedReturn && this.used > 0) {
+      this.state = nearDepot ? CollectorState.UNLOADING : CollectorState.RETURNING;
+      this._clearClaim();
+      this._seek(this.depotTarget(depot), dt, this.maxSpeed * returnBoost);
+    } else if (this.full || (this.used > 0 && live.length === 0)) {
       this.state = nearDepot ? CollectorState.UNLOADING : CollectorState.RETURNING;
       this._clearClaim();
       this._seek(this.depotTarget(depot), dt, this.maxSpeed * returnBoost);

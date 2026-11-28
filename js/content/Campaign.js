@@ -8,7 +8,7 @@ export const TUTORIAL_STEPS = [
   {
     id: 'jobs',
     title: 'Open Jobs',
-    body: 'Start by opening Jobs on the top bar. That is where extra cash comes from.',
+    body: 'Open Jobs on the top bar. A board drops down. That is where extra cash comes from.',
     next: false
   },
   {
@@ -69,11 +69,11 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_license',
-    verb: 'Buy a drill slot',
+    verb: 'Buy a drone license',
     stat: 'drillLicenses',
     amounts: [1],
     reward: () => 16,
-    blurb: 'Drills tab: Drill Slot. That lets you fly one drill.'
+    blurb: 'Drills tab: Drone License. That lets you fly one drill.'
   },
   {
     id: 'tut_launch',
@@ -103,11 +103,11 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_license2',
-    verb: 'Buy a second drill slot',
+    verb: 'Buy a second drone license',
     stat: 'drillLicenses',
     amounts: [2],
     reward: () => 18,
-    blurb: 'One more Drill Slot. You cannot fly two drills with only one slot.'
+    blurb: 'One more Drone License. You cannot fly two drills with only one license.'
   },
   {
     id: 'tut_pair',
@@ -248,6 +248,13 @@ export const EVENT_DEFS = [
     blurb: 'Lucky drill hits run hot. Laser lucky hits stay on their own upgrade.',
     duration: 28,
     color: '#38bdf8'
+  },
+  {
+    id: 'apex',
+    name: 'Apex belt',
+    blurb: 'Elite rocks show up more. Fat HP, fat payout.',
+    duration: 28,
+    color: '#fbbf24'
   }
 ];
 
@@ -267,8 +274,35 @@ export const MILESTONES = [
   { id: 'lost_5', name: 'Scrap lord', test: (s) => s.probesLost >= 5, reward: 50 },
   { id: 'life_2k', name: 'Big earner', test: (s) => s.lifetimeCredits >= 2000, reward: 120 },
   { id: 'jobs_6', name: 'Contractor', test: (s) => s.jobsCompleted >= 6, reward: 80 },
-  { id: 'rocks_80', name: 'Belt butcher', test: (s) => s.asteroidsBroken >= 80, reward: 160 }
+  { id: 'rocks_80', name: 'Belt butcher', test: (s) => s.asteroidsBroken >= 80, reward: 160 },
+  { id: 'elite_1', name: 'Apex hunter', test: (s) => (s.elitesBroken || 0) >= 1, reward: 45 },
+  { id: 'elite_8', name: 'Trophy wall', test: (s) => (s.elitesBroken || 0) >= 8, reward: 180 },
+  { id: 'dump_80', name: 'Long haul', test: (s) => s.deposits >= 80, reward: 140 },
+  { id: 'warp_1', name: 'New claim', test: (s) => (s.warps || 0) >= 1, reward: 90 },
+  { id: 'life_20k', name: 'Charter money', test: (s) => s.lifetimeCredits >= 20000, reward: 400 }
 ];
+
+export const RANKS = [
+  { at: 0, name: 'Rookie Claim' },
+  { at: 40, name: 'Gravel Hand' },
+  { at: 180, name: 'Claim Jockey' },
+  { at: 700, name: 'Belt Foreman' },
+  { at: 2500, name: 'Refinery Boss' },
+  { at: 9000, name: 'Charter Captain' },
+  { at: 40000, name: 'Void Broker' },
+  { at: 180000, name: 'Horizon Partner' },
+  { at: 900000, name: 'Singularity Board' }
+];
+
+export function companyRank(lifetime) {
+  let name = RANKS[0].name;
+  for (const rank of RANKS) {
+    if ((lifetime || 0) >= rank.at) {
+      name = rank.name;
+    }
+  }
+  return name;
+}
 
 export function emptyJobs() {
   return { slots: [], completed: 0, nextEvent: 70 + Math.random() * 40, tutorialIndex: 0 };
@@ -287,7 +321,7 @@ export function jobLabel(job) {
   if (!def) {
     return 'Job';
   }
-  return `${def.verb} · ${job.amount}`;
+  return def.verb;
 }
 
 export function onboardingComplete(state) {
@@ -308,7 +342,7 @@ export function skipOnboarding(state) {
 }
 
 function jobSeed(state, avoid) {
-  const rebound = (state.upgrades?.bank_shot || 0) > 0;
+  const rebound = (state.upgrades?.rebound || 0) > 0;
   const pool = JOB_DEFS.filter((def) => !avoid.includes(def.id) && (rebound || def.id !== 'banks'));
   const source = pool.length
     ? pool
@@ -359,7 +393,7 @@ export function fillJobs(state) {
     }
     return state.jobs;
   }
-  const rebound = (state.upgrades?.bank_shot || 0) > 0;
+  const rebound = (state.upgrades?.rebound || 0) > 0;
   const slots = state.jobs.slots.filter(
     (job) => job && !job.tutorial && (rebound || job.defId !== 'banks')
   );
@@ -381,7 +415,7 @@ export function jobProgress(job, stats) {
 }
 
 export function rollEvent(state) {
-  const rebound = (state?.upgrades?.bank_shot || 0) > 0;
+  const rebound = (state?.upgrades?.rebound || 0) > 0;
   const pool = EVENT_DEFS.filter((def) => rebound || def.id !== 'cushion');
   const def = pool[Math.floor(Math.random() * pool.length)];
   return {

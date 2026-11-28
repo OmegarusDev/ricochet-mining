@@ -35,7 +35,7 @@ export class Renderer {
     this._drawRail(ctx, W, H);
     this._drawDepot(ctx);
     for (const asteroid of engine.asteroids) {
-      asteroid.draw(ctx, engine.playfield);
+      asteroid.draw(ctx, engine.playfield, { level: engine.stats.scanLevel || 0 });
     }
     this._drawBolts(ctx);
     this._drawRipples(ctx);
@@ -67,7 +67,7 @@ export class Renderer {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.82)';
       ctx.font = '700 16px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('FIRE THE LASER UNTIL IT SHATTERS', W / 2, 28);
+      ctx.fillText('TAP A ROCK — HAULERS CASH IN AT REFINERY', W / 2, 28);
     }
     if (engine.flash > 0) {
       ctx.fillStyle = `rgba(251, 191, 36, ${0.18 * (engine.flash / 0.25)})`;
@@ -264,6 +264,12 @@ export class Renderer {
     ctx.font = '800 11px ui-monospace, SFMono-Regular, Menlo, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('REFINERY', depot.x, depot.y - depot.h / 2 - 6);
+    const used = engine.collectors.reduce((n, c) => n + c.used, 0);
+    const cap = engine.collectors.reduce((n, c) => n + c.capacity, 0);
+    const loose = engine.particles.filter((p) => !p.collected).length;
+    ctx.fillStyle = used >= cap && cap > 0 ? '#fbbf24' : '#7dd3fc';
+    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
+    ctx.fillText(`HAUL ${used}/${cap}` + (loose ? ` · ${loose} loose` : ''), depot.x, depot.y + depot.h / 2 + 12);
     ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
     ctx.beginPath();
     ctx.moveTo(depot.x - 10, depot.y - depot.h / 2 + 4);

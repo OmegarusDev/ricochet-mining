@@ -12,20 +12,22 @@ import {
 import { formatCredits, formatDuration } from '../engine/GameEngine.js';
 import { StorageManager } from '../engine/StorageManager.js';
 import { isStandaloneDisplay } from '../pwa.js';
+import { ASTEROID_TIERS } from '../content/Rocks.js';
+import { companyRank, MILESTONES } from '../content/Campaign.js';
 
 const HOLD_MS = 2200;
 
 const LOOP_BUYS = new Set([
-  'tap_damage',
-  'tap_rate',
-  'asteroid_max',
-  'asteroid_spawn_rate',
-  'survey_range',
-  'drone_damage',
-  'drone_max_count',
-  'collector_max',
-  'collector_speed',
-  'unload_speed'
+  'laser_power',
+  'faster_shots',
+  'more_rocks',
+  'rocks_sooner',
+  'bigger_field',
+  'harder_hits',
+  'drone_license',
+  'more_haulers',
+  'faster_haulers',
+  'faster_dump'
 ]);
 
 export class Shell {
@@ -34,7 +36,7 @@ export class Shell {
     this.activeTab = 'tap';
     this._desktopMq = window.matchMedia('(min-width: 900px)');
     this.sheetOpen = this._desktopMq.matches;
-    this.jobsPanel = false;
+    this.jobsOpen = false;
     this.holdTimer = 0;
     this.holding = false;
     this.installEvent = null;
@@ -47,6 +49,9 @@ export class Shell {
     this.els = {
       credits: document.getElementById('stat-credits'),
       rate: document.getElementById('stat-rate'),
+      cargo: document.getElementById('stat-cargo'),
+      rank: document.getElementById('stat-rank'),
+      miles: document.getElementById('stat-milestones'),
       sectorBadge: document.getElementById('sector-badge'),
       deploy: document.getElementById('btn-deploy'),
       canvasWrap: document.getElementById('canvas-wrap'),
@@ -63,6 +68,11 @@ export class Shell {
       deployLabel: document.getElementById('deploy-label'),
       jobBtn: document.getElementById('btn-jobs'),
       jobPip: document.getElementById('job-pip'),
+      jobsBlind: document.getElementById('jobs-blind'),
+      jobsPanel: document.getElementById('jobs-panel'),
+      jobsClose: document.getElementById('jobs-close'),
+      jobsScrim: document.getElementById('jobs-scrim'),
+      jobsHandle: document.getElementById('jobs-handle'),
       tap: document.getElementById('tab-tap'),
       fleet: document.getElementById('tab-fleet'),
       haul: document.getElementById('tab-haul'),
@@ -115,6 +125,7 @@ export class Shell {
     this.renderSectors();
     this.syncSettings();
     this._applySheet();
+    this._applyJobs();
     this.observeCanvas();
     this.update();
   }
@@ -183,25 +194,15 @@ export class Shell {
     this.els.haul.addEventListener('click', (event) => this._onUpgradePanel(event));
     this.els.scan.addEventListener('click', (event) => this._onUpgradePanel(event));
     this.els.sector.addEventListener('click', (event) => this._onUpgradePanel(event) || this._onExpand(event));
-    this.els.jobs.addEventListener('click', (event) => {
-      if (event.target.closest('[data-jobs-back]')) {
-        this.jobsPanel = false;
-        this._applySheet();
-        return;
-      }
-      this._onClaim(event);
-    });
+    this.els.jobs.addEventListener('click', (event) => this._onClaim(event));
 
     this.els.jobBtn.addEventListener('click', () => {
-      this.sheetOpen = true;
-      this.jobsPanel = true;
-      if ((this.engine.state.flags.tutorialStep || 0) === 1) {
-        this.engine.advanceTutorial();
-      }
-      this._applySheet();
+      this._setJobsOpen(!this.jobsOpen);
       this.els.jobBtn.blur();
-      this.els.sheetBody.scrollTop = 0;
     });
+    this.els.jobsClose?.addEventListener('click', () => this._setJobsOpen(false));
+    this.els.jobsScrim?.addEventListener('click', () => this._setJobsOpen(false));
+    this._bindJobsHandle();
 
     this.els.hud?.addEventListener(
       'pointerup',
@@ -259,6 +260,7 @@ export class Shell {
     }
 
     this.els.settingsBtn.addEventListener('click', () => {
+      this._setJobsOpen(false);
       this._updateLedger(this.engine.hudSnapshot());
       this._show(this.els.settingsModal);
     });
@@ -277,6 +279,10 @@ export class Shell {
     });
     window.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') {
+        return;
+      }
+      if (this.jobsOpen) {
+        this._setJobsOpen(false);
         return;
       }
       if (!this.els.resetModal.classList.contains('hidden')) {
@@ -437,7 +443,6 @@ export class Shell {
     };
     holdBtn.addEventListener('pointerdown', startHold);
     holdBtn.addEventListener('pointerup', endHold);
-    holdBtn.addEventListener('pointerleave', endHold);
     holdBtn.addEventListener('pointercancel', endHold);
     holdBtn.addEventListener('lostpointercapture', endHold);
     holdBtn.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -601,16 +606,10 @@ export class Shell {
       const dy = event.clientY - startY;
       if (dy < -24) {
         this.sheetOpen = true;
-        this.jobsPanel = false;
       } else if (dy > 24) {
         this.sheetOpen = false;
-      } else if (this.sheetOpen && this.jobsPanel) {
-        this.jobsPanel = false;
       } else {
         this.sheetOpen = !this.sheetOpen;
-        if (this.sheetOpen) {
-          this.jobsPanel = false;
-        }
       }
       this._applySheet();
     };
@@ -618,10 +617,70 @@ export class Shell {
     handle.addEventListener('pointercancel', endDrag);
   }
 
+  _bindJobsHandle() {
+    const handle = this.els.jobsHandle;
+    if (!handle) {
+      return;
+    }
+    let startY = 0;
+    let dragging = false;
+    handle.addEventListener('pointerdown', (event) => {
+      startY = event.clientY;
+      dragging = true;
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* older WebViews */
+      }
+    });
+    const endDrag = (event) => {
+      if (!dragging) {
+        return;
+      }
+      dragging = false;
+      const dy = event.clientY - startY;
+      if (dy < -20) {
+        this._setJobsOpen(false);
+        return;
+      }
+      if (Math.abs(dy) < 12) {
+        this._setJobsOpen(false);
+      }
+    };
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+  }
+
+  _setJobsOpen(open) {
+    const next = Boolean(open);
+    if (next === this.jobsOpen) {
+      return;
+    }
+    this.jobsOpen = next;
+    if (next && (this.engine.state.flags.tutorialStep || 0) === 1) {
+      this.engine.advanceTutorial();
+    }
+    this._applyJobs();
+    this.update();
+  }
+
+  _applyJobs() {
+    const open = this.jobsOpen;
+    this.els.app.dataset.jobs = open ? '1' : '0';
+    if (this.els.jobsBlind) {
+      this.els.jobsBlind.dataset.open = open ? '1' : '0';
+      this.els.jobsBlind.setAttribute('aria-hidden', open ? 'false' : 'true');
+      this.els.jobsBlind.toggleAttribute('inert', !open);
+    }
+    this.els.jobBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (this.els.jobsPanel) {
+      this.els.jobsPanel.toggleAttribute('inert', !open);
+    }
+  }
+
   _applySheet() {
     this.els.app.dataset.sheet = this.sheetOpen ? '1' : '0';
     this.els.shop.dataset.open = this.sheetOpen ? '1' : '0';
-    this.els.shop.dataset.jobsPanel = this.jobsPanel && this.sheetOpen ? '1' : '0';
     this.els.handle.setAttribute('aria-expanded', this.sheetOpen ? 'true' : 'false');
     this.els.sheetLabel.textContent = 'Upgrades';
     const drawer = document.getElementById('sheet-drawer');
@@ -770,10 +829,6 @@ export class Shell {
 
   setTab(name) {
     this.activeTab = name;
-    this.jobsPanel = false;
-    if (this.sheetOpen) {
-      this.els.shop.dataset.jobsPanel = '0';
-    }
     this.els.sheetLabel.textContent = 'Upgrades';
     this.tabButtons.forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.tab === name);
@@ -811,7 +866,7 @@ export class Shell {
     this.els.tap.innerHTML = this._upgradeGroups('tap');
     this.els.fleet.innerHTML = this._upgradeGroups('fleet');
     this.els.haul.innerHTML = this._upgradeGroups('haul');
-    this.els.scan.innerHTML = this._upgradeGroups('scan');
+    this.els.scan.innerHTML = this._upgradeGroups('scan') + this._rockCatalog();
     this._treesBuilt = true;
   }
 
@@ -821,7 +876,7 @@ export class Shell {
     return groupedUpgrades(tab)
       .map((group) => {
         const cards = group.items
-          .filter((def) => def.id !== 'bank_shot' || isUnlocked(def, upgrades) || (upgrades[def.id] || 0) > 0)
+          .filter((def) => def.id !== 'rebound' || isUnlocked(def, upgrades) || (upgrades[def.id] || 0) > 0)
           .map((def) => this._cardHtml(def, upgrades, credits))
           .join('');
         if (!cards) {
@@ -833,6 +888,18 @@ export class Shell {
         return `<h2 class="group-title">${group.title}</h2>${blurb}<div class="upgrade-grid">${cards}</div>`;
       })
       .join('');
+  }
+
+  _rockCatalog() {
+    const sector = this.engine.stats.sector;
+    const here = new Set((sector.tiers || []).map((t) => t.id));
+    const rows = Object.values(ASTEROID_TIERS)
+      .map((tier) => {
+        const on = here.has(tier.id);
+        return `<li class="${on ? 'here' : 'away'}"><span style="color:${tier.color}">●</span> ${tier.name} · HP ${tier.baseHp} · $${tier.unitValue}/shard${on ? ' · in sector' : ''}</li>`;
+      })
+      .join('');
+    return `<h2 class="group-title">Rock catalog</h2><p class="group-blurb">Highlighted types can spawn on this claim. Elites can appear as a marked variant of any of them.</p><ul class="rock-catalog">${rows}</ul>`;
   }
 
   _cardHtml(def, upgrades, credits) {
@@ -971,7 +1038,7 @@ export class Shell {
       if (def.hidden) {
         continue;
       }
-      if (def.id === 'bank_shot' && !isUnlocked(def, snap.upgrades) && !(snap.upgrades[def.id] || 0)) {
+      if (def.id === 'rebound' && !isUnlocked(def, snap.upgrades) && !(snap.upgrades[def.id] || 0)) {
         continue;
       }
       if (!isUnlocked(def, snap.upgrades)) {
@@ -1019,6 +1086,10 @@ export class Shell {
     const snap = this.engine.hudSnapshot();
     this.els.credits.textContent = formatCredits(snap.credits);
     this.els.rate.textContent = snap.rate.toFixed(1);
+    if (this.els.cargo) {
+      this.els.cargo.textContent = `${snap.cargoUsed}/${snap.cargoMax}`;
+      this.els.cargo.classList.toggle('full', snap.cargoMax > 0 && snap.cargoUsed >= snap.cargoMax);
+    }
     this.els.sectorBadge.textContent = `S${snap.sector.level} ${snap.sector.short}`;
     const hud = this.els.hud;
     const hudSig = [
@@ -1034,6 +1105,7 @@ export class Shell {
     }
     const ready = snap.tapInterval <= 0 ? 1 : 1 - snap.tapCooldown / snap.tapInterval;
     this.els.tapFill.style.transform = `scaleX(${Math.max(0, Math.min(1, ready))})`;
+    this.els.tapFill.classList.toggle('wound', (snap.windUp || 0) > 0 && (snap.chargeT || 0) > 0.25);
     if (this.sheetOpen) {
       this._updateTabs(snap);
       this._updateUpgradeButtons(snap);
@@ -1139,42 +1211,60 @@ export class Shell {
 
   _updateLedger(snap) {
     const s = snap.stats;
-    const rebound = (snap.upgrades.bank_shot || 0) > 0;
+    const rebound = (snap.upgrades.rebound || 0) > 0;
+    if (this.els.rank) {
+      this.els.rank.textContent = `${companyRank(s.lifetimeCredits)} · lifetime $${formatCredits(s.lifetimeCredits)}`;
+    }
     this.els.ledger.textContent =
-      `Taps ${s.taps.toLocaleString('en-US')} · Launches ${s.launches} · Lost ${s.probesLost} drills · Dumps ${s.deposits} · Rocks ${s.asteroidsBroken} · Lucky hits ${s.crits} · Walls ${s.wallBounces || 0}${
+      `Taps ${s.taps.toLocaleString('en-US')} · Launches ${s.launches} · Lost ${s.probesLost} drills · Dumps ${s.deposits} · Rocks ${s.asteroidsBroken} · Elites ${s.elitesBroken || 0} · Lucky hits ${s.crits} · Walls ${s.wallBounces || 0}${
         rebound ? ` · Rebounds ${s.bankHits || 0}` : ''
-      } · Jobs ${snap.jobsCompleted} · Lifetime $${formatCredits(s.lifetimeCredits)}`;
+      } · Jobs ${snap.jobsCompleted} · Warps ${s.warps || 0}`;
+    if (this.els.miles) {
+      const claimed = new Set(this.engine.state.milestones || []);
+      this.els.miles.innerHTML = MILESTONES.map((mile) => {
+        const got = claimed.has(mile.id);
+        return `<li class="${got ? 'got' : ''}">${got ? '✓' : '○'} ${mile.name}${got ? ` · +$${mile.reward}` : ''}</li>`;
+      }).join('');
+    }
   }
 
   _updateJobs(snap) {
     const readyJobs = snap.jobs.filter((job) => job.progress >= job.amount);
     this.els.jobPip.textContent = String(readyJobs.length);
     this.els.jobBtn.classList.toggle('ready', readyJobs.length > 0);
-    const sig = snap.jobs.map((job) => `${job.defId}:${Math.floor(job.progress)}:${job.amount}:${job.reward}`).join('|');
+    const sig = snap.jobs
+      .map((job) => `${job.defId}:${job.label}:${Math.floor(job.progress)}:${job.amount}:${job.reward}`)
+      .join('|');
     if (sig === this._jobsSig) {
       return;
     }
     this._jobsSig = sig;
-    this.els.jobs.innerHTML =
-      `<button type="button" class="ghost jobs-back" data-jobs-back="1">Back to upgrades</button>` +
-      snap.jobs
-        .map((job, index) => {
-          const ready = job.progress >= job.amount;
-          const pct = Math.round((job.progress / job.amount) * 100);
-          return `
+    if (!snap.jobs.length) {
+      this.els.jobs.innerHTML = `<p class="jobs-empty">No contracts on the board.</p>`;
+      return;
+    }
+    this.els.jobs.innerHTML = snap.jobs
+      .map((job, index) => {
+        const ready = job.progress >= job.amount;
+        const pct = Math.round((job.progress / job.amount) * 100);
+        const pay = `$${formatCredits(job.reward)}`;
+        return `
           <article class="job-card${ready ? ' ready' : ''}">
-            <div class="upgrade-head">
+            <div class="job-row">
               <h3>${job.label}</h3>
-              <span class="job-pay">$${formatCredits(job.reward)}</span>
+              <span class="job-count">${Math.floor(job.progress)}/${job.amount}</span>
+              ${
+                ready
+                  ? `<button type="button" data-claim="${index}">Claim ${pay}</button>`
+                  : `<span class="job-pay">${pay}</span>`
+              }
             </div>
-            <p class="upgrade-meta">${Math.floor(job.progress)} / ${job.amount} · ${pct}%</p>
-            ${job.blurb ? `<p class="upgrade-meta">${job.blurb}</p>` : ''}
             <div class="job-track"><span style="width:${pct}%"></span></div>
-            <button type="button" data-claim="${index}" ${ready ? '' : 'disabled'}>${ready ? 'Claim pay' : 'In progress'}</button>
+            ${job.blurb ? `<p class="job-hint">${job.blurb}</p>` : ''}
           </article>
         `;
-        })
-        .join('');
+      })
+      .join('');
   }
 
   _updateEvent(snap) {

@@ -10,9 +10,9 @@ import {
 } from '../ui/Upgrades.js';
 import { Asteroid } from '../entities/Asteroid.js';
 import { launchMiningDrone } from '../entities/MiningDrone.js';
-import { CollectorDrone } from '../entities/CollectorDrone.js';
+import { CollectorDrone, CollectorState } from '../entities/CollectorDrone.js';
 import { spawnOreBurst, spawnSalvageChip, spawnTapChip, releaseOre } from '../entities/OreParticle.js';
-import { TUNING, launchFee, ramTaken } from '../sim/Tuning.js?v=50';
+import { TUNING, launchFee, ramTaken } from '../sim/Tuning.js';
 import { Renderer } from '../view/Renderer.js';
 import {
   MILESTONES,
@@ -51,6 +51,7 @@ export class GameEngine {
     this.autoDeployTimer = 1.5;
     this.manualCooldown = 0;
     this.tapCooldown = 0;
+    this.chargeT = 0;
     this.asteroidSpawnTimer = 0;
     this.creditsPerSec = 0;
     this.dirty = true;
@@ -295,6 +296,9 @@ export class GameEngine {
 
   updatePhysicsSubStep(dt) {
     this.tapCooldown = Math.max(0, this.tapCooldown - dt);
+    if (this.tapCooldown <= 0 && this.stats.windUp > 0) {
+      this.chargeT += dt;
+    }
     this.manualCooldown = Math.max(0, this.manualCooldown - dt);
     this._tickAutoDeploy(dt);
     this._tickAsteroidSpawn(dt);
@@ -339,9 +343,6 @@ export class GameEngine {
   }
 
   tryTap(point) {
-    if (this.tapCooldown > 0) {
-      return false;
-    }
     let target = null;
     let best = Infinity;
     let second = null;
@@ -362,6 +363,13 @@ export class GameEngine {
       }
     }
     if (!target || best >= this.stats.tapRadius) {
+      const depot = this.depot();
+      if (point.dist(new Vector2D(depot.x, depot.y)) <= depot.r + 14) {
+        return this.recallHaulers();
+      }
+      return false;
+    }
+    if (this.tapCooldown > 0) {
       return false;
     }
 
@@ -376,18 +384,22 @@ export class GameEngine {
       this.combo = 1;
       this.comboId = target.id;
     }
-    this.comboTimer = 1.4;
+    this.comboTimer = this.stats.comboWindow || 1.4;
     this.state.stats.maxCombo = Math.max(this.state.stats.maxCombo, this.combo);
 
     let damage = this.stats.tapDamage * this.stats.tapSoften * (1 + (this.combo - 1) * this.stats.tapCombo);
+    if (this.stats.windUp > 0 && this.chargeT > 0) {
+      damage *= 1 + Math.min(this.stats.windUpCap || 0, this.chargeT * this.stats.windUp);
+    }
+    this.chargeT = 0;
     let crit = false;
     let over = false;
     if (this.stats.overchargeEvery > 0 && this.state.stats.taps % this.stats.overchargeEvery === 0) {
-      damage *= 3.1;
+      damage *= this.stats.overchargeMult || 3.1;
       over = true;
     }
     if (Math.random() < this.stats.tapCrit) {
-      damage *= 2.6;
+      damage *= this.stats.tapCritMult || 2.6;
       crit = true;
       this.state.stats.crits += 1;
     }
@@ -520,7 +532,7 @@ export class GameEngine {
       this.drones.length < this.stats.maxDrones &&
       Math.random() < this.stats.extraLaunchChance
     ) {
-      const extraCost = Math.max(2, Math.floor(cost * 0.5));
+      const extraCost = Math.max(1, Math.floor(this.launchCostNow() * 0.5));
       if (this.state.credits >= extraCost) {
         this.state.credits -= extraCost;
         this._spawnDrill();
@@ -559,7 +571,7 @@ export class GameEngine {
     this.state.credits -= cost;
     this.state.upgrades[upgradeId] = level + 1;
     this.state.stats.upgradesBought += 1;
-    if (upgradeId === 'drone_max_count') {
+    if (upgradeId === 'drone_license') {
       this.state.stats.drillLicenses = (this.state.stats.drillLicenses || 0) + 1;
     }
     this.refreshStats();
@@ -611,12 +623,13 @@ export class GameEngine {
     const keep = Math.floor(this.state.credits * this.stats.salvageKeep);
     const stipend = this.stats.stipend;
     this.state.sectorLevel += 1;
+    this.state.stats.warps = (this.state.stats.warps || 0) + 1;
     this.state.upgrades = zeroUpgrades({
       keepPermanent: true,
       current: this.state.upgrades
     });
     this.state.credits = keep + stipend;
-    this.state.stats.drillLicenses = this.state.upgrades.drone_max_count || 0;
+    this.state.stats.drillLicenses = this.state.upgrades.drone_license || 0;
     this.drones = [];
     this.asteroids = [];
     this.particles = [];
@@ -737,6 +750,8 @@ export class GameEngine {
       cargoMax,
       cargoValue,
       combo: this.combo,
+      chargeT: this.chargeT,
+      windUp: this.stats.windUp,
       hint: this.hint,
       stats: this.state.stats,
       jobs,
@@ -823,7 +838,12 @@ export class GameEngine {
       this.state.stats.asteroidsBroken += 1;
       this.hint = false;
       const rare = asteroid.tier && ['gold', 'platinum', 'dark', 'void', 'horizon'].includes(asteroid.tier.id);
-      if (rare) {
+      if (asteroid.elite) {
+        this.state.stats.elitesBroken = (this.state.stats.elitesBroken || 0) + 1;
+        this.flash = 0.28;
+        this._spawnFloat(asteroid.pos.x, asteroid.pos.y - asteroid.radius - 8, 'ELITE', '#fbbf24', 1.2);
+        this.pushToast('Elite shattered');
+      } else if (rare) {
         this.flash = 0.22;
         this._spawnFloat(asteroid.pos.x, asteroid.pos.y - asteroid.radius - 6, asteroid.tier.name, asteroid.tier.color, 1.15);
       }
@@ -870,6 +890,8 @@ export class GameEngine {
   }
 
   _spawnRock() {
+    const elite =
+      this.state.stats.asteroidsBroken >= 5 && Math.random() < (this.stats.eliteChance || 0.014);
     return Asteroid.spawn(
       this.playfield,
       this.state.sectorLevel,
@@ -877,8 +899,29 @@ export class GameEngine {
       this.asteroids,
       this.stats.rareShift,
       this.stats.driftSpeed,
-      this.stats.sectorMult || 1
+      this.stats.sectorMult || 1,
+      elite
     );
+  }
+
+  recallHaulers() {
+    let n = 0;
+    for (const collector of this.collectors) {
+      if (collector.used <= 0) {
+        continue;
+      }
+      collector.forcedReturn = true;
+      collector.state = CollectorState.RETURNING;
+      collector._clearClaim();
+      n += 1;
+    }
+    if (n <= 0) {
+      return false;
+    }
+    this.depotPulse = 0.4;
+    this.pushToast(n === 1 ? 'Hauler inbound' : `${n} haulers inbound`);
+    this.sound.playUnload();
+    return true;
   }
 
   _fillAsteroids() {
@@ -1065,14 +1108,16 @@ export class GameEngine {
 
   _reapDrones() {
     const live = [];
+    let stack = this.drones.length;
     for (const drone of this.drones) {
       if (!drone.isDestroyed()) {
         live.push(drone);
         continue;
       }
       this.state.stats.probesLost += 1;
-      const liveCount = this.drones.filter((item) => !item.isDestroyed()).length;
-      const rebate = launchFee(liveCount, this.stats.launchDiscount) * this.stats.scrapRebate;
+      const slotFee = launchFee(Math.max(0, stack - 1), this.stats.launchDiscount);
+      stack -= 1;
+      const rebate = slotFee * this.stats.scrapRebate;
       if (rebate > 0) {
         this.state.credits += rebate;
         this.state.stats.lifetimeCredits += rebate;
@@ -1081,7 +1126,7 @@ export class GameEngine {
       this._absorbChip(
         spawnSalvageChip(
           drone.pos,
-          Math.max(0.4, launchFee(liveCount, this.stats.launchDiscount) * 0.08 * this.stats.oreValueMult)
+          Math.max(0.4, slotFee * 0.08 * this.stats.oreValueMult)
         )
       );
       this.sound.playDeny();
@@ -1132,7 +1177,7 @@ export class GameEngine {
         if (!chip) {
           break;
         }
-        gained += chip.value;
+        gained += chip.value * (this.stats.payMult || 1);
         chips += 1;
       }
       if (gained > 0) {

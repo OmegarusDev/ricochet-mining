@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ricochet-v51';
+const CACHE_NAME = 'ricochet-v63';
 
 const PRECACHE_URLS = [
   './',
@@ -25,8 +25,11 @@ const PRECACHE_URLS = [
   './js/ui/Shell.js',
   './js/ui/Upgrades.js',
   './js/content/Campaign.js',
+  './js/content/Shop.js',
+  './js/content/Rocks.js',
   './js/sim/Tuning.js',
-  './js/sim/Economy.js'
+  './js/sim/Economy.js',
+  './js/sim/Stats.js'
 ];
 
 function emptyFallback() {

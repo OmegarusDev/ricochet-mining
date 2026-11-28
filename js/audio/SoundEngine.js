@@ -1,4 +1,4 @@
-import { TUNING } from '../sim/Tuning.js?v=50';
+import { TUNING } from '../sim/Tuning.js';
 
 export class SoundEngine {
   constructor() {

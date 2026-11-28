@@ -48,7 +48,7 @@ export class MiningDrone {
       this.radius = radius;
     }
     const mag = this.vel.mag();
-    if (mag > 0) {
+    if (mag > speed && mag > 0) {
       this.vel.normalize().mult(speed);
     }
   }
