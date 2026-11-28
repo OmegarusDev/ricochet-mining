@@ -1,4 +1,5 @@
 import { Vector2D } from '../engine/Vector2D.js';
+import { Atlas, pattern, stampGlow } from '../view/Proc.js';
 
 export const CollectorState = {
   IDLE: 'IDLE',
@@ -213,35 +214,56 @@ export class CollectorDrone {
   draw(ctx) {
     for (const p of this.thrust) {
       const a = 1 - p.age / p.life;
+      const s = p.radius * a;
+      ctx.fillStyle = `rgba(255, 159, 26, ${0.7 * a})`;
+      ctx.fillRect(p.pos.x - s, p.pos.y - s, s * 2, s * 2);
+    }
+
+    if (this.state === CollectorState.MAGNET_PULL || this.state === CollectorState.SEEKING) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 159, 26, 0.22)';
+      ctx.setLineDash([2, 5]);
       ctx.beginPath();
-      ctx.fillStyle = `rgba(245, 158, 11, ${0.75 * a})`;
-      ctx.arc(p.pos.x, p.pos.y, p.radius * a, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(this.pos.x, this.pos.y, this.magnetRadius * 0.22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     const heading = this.vel.magSq() > 4 ? this.vel.heading() : -Math.PI / 2;
+    const r = this.radius;
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    stampGlow(ctx, Atlas.payGlow, this.pos.x, this.pos.y, r * 3.2, r * 2.6);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.translate(this.pos.x, this.pos.y);
     ctx.rotate(heading);
     ctx.beginPath();
-    ctx.moveTo(this.radius + 2, 0);
-    ctx.lineTo(-this.radius * 0.75, this.radius * 0.7);
-    ctx.lineTo(-this.radius * 0.35, 0);
-    ctx.lineTo(-this.radius * 0.75, -this.radius * 0.7);
+    ctx.moveTo(r + 4, r * 0.32);
+    ctx.lineTo(r + 4, -r * 0.32);
+    ctx.lineTo(-r * 0.28, -r * 0.78);
+    ctx.lineTo(-r * 1.02, -r * 0.52);
+    ctx.lineTo(-r * 1.02, r * 0.52);
+    ctx.lineTo(-r * 0.28, r * 0.78);
     ctx.closePath();
-    ctx.fillStyle = this.full ? '#f97316' : '#fbbf24';
+    ctx.fillStyle = this.full ? '#c45a00' : '#b07812';
     ctx.fill();
-    ctx.beginPath();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-    ctx.arc(-this.radius * 0.08, 0, this.radius * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 1.8;
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = pattern(ctx, Atlas.carbon);
+    ctx.fillRect(-r * 1.2, -r, r * 2.6, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = '#ff9f1a';
+    ctx.lineWidth = 1.35;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.fillStyle = 'rgba(253, 230, 138, 0.55)';
-    ctx.arc(-this.radius * 0.08, 0, this.radius * 0.18, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(-r * 0.18, -r * 0.24, r * 0.58, r * 0.48);
+    ctx.strokeStyle = '#ff9f1a';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-r * 0.18, -r * 0.24, r * 0.58, r * 0.48);
+    ctx.fillStyle = '#ff9f1a';
+    ctx.fillRect(-r * 1.12, -1.3, r * 0.32, 2.6);
     ctx.restore();
 
     const pips = Math.min(this.capacity, 8);
@@ -252,7 +274,7 @@ export class CollectorDrone {
       let x = this.pos.x - total / 2;
       const y = this.pos.y + this.radius + 4;
       for (let i = 0; i < pips; i++) {
-        ctx.fillStyle = i < this.used ? (this.full ? '#f59e0b' : '#38bdf8') : '#334155';
+        ctx.fillStyle = i < this.used ? (this.full ? '#ff9f1a' : '#d6ff3a') : '#2c2c28';
         ctx.fillRect(x, y, pipW, 3);
         x += pipW + gap;
       }
@@ -260,9 +282,9 @@ export class CollectorDrone {
       const barW = 18;
       const barH = 3;
       const pct = this.capacity > 0 ? this.used / this.capacity : 0;
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#2c2c28';
       ctx.fillRect(this.pos.x - barW / 2, this.pos.y + this.radius + 4, barW, barH);
-      ctx.fillStyle = this.full ? '#f59e0b' : '#38bdf8';
+      ctx.fillStyle = this.full ? '#ff9f1a' : '#d6ff3a';
       ctx.fillRect(this.pos.x - barW / 2, this.pos.y + this.radius + 4, barW * pct, barH);
     }
   }

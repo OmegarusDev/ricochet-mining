@@ -1,4 +1,5 @@
 import { Vector2D } from '../engine/Vector2D.js';
+import { Atlas, pattern, stampGlow } from '../view/Proc.js';
 
 export class MiningDrone {
   constructor({ pos, vel, damage, maxHp, radius = 8 }) {
@@ -55,8 +56,8 @@ export class MiningDrone {
 
   draw(ctx) {
     if (this.trail.length > 0) {
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'miter';
       const banked = this.bankT > 0;
       const n = this.trail.length;
       for (let i = 1; i <= n; i++) {
@@ -67,9 +68,9 @@ export class MiningDrone {
         ctx.moveTo(prev.x, prev.y);
         ctx.lineTo(cur.x, cur.y);
         ctx.strokeStyle = banked
-          ? `rgba(251, 191, 36, ${0.12 + 0.7 * t})`
-          : `rgba(56, 189, 248, ${0.1 + 0.62 * t})`;
-        ctx.lineWidth = 1.1 + 2.6 * t;
+          ? `rgba(255, 159, 26, ${0.1 + 0.62 * t})`
+          : `rgba(214, 255, 58, ${0.08 + 0.48 * t})`;
+        ctx.lineWidth = 0.8 + 1.8 * t;
         ctx.stroke();
       }
     }
@@ -77,41 +78,48 @@ export class MiningDrone {
     const heading = this.vel.magSq() > 4 ? this.vel.heading() : -Math.PI / 2;
     const pct = Math.max(0, this.hp / this.maxHp);
     const r = this.radius;
+    const live = this.bankT > 0 ? '#ff9f1a' : '#d6ff3a';
+    const hull = this.bankT > 0 ? '#c47a12' : `rgb(${36 + pct * 78}, ${44 + pct * 96}, ${8 + pct * 22})`;
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    stampGlow(ctx, this.bankT > 0 ? Atlas.payGlow : Atlas.glow, this.pos.x, this.pos.y, r * 3.4, r * 2.4);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.translate(this.pos.x, this.pos.y);
     ctx.rotate(heading);
-    if (this.bankT > 0) {
-      ctx.shadowBlur = 14;
-      ctx.shadowColor = '#fbbf24';
-    } else {
-      ctx.shadowBlur = 10;
-      ctx.shadowColor = '#38bdf8';
-    }
     ctx.beginPath();
-    ctx.moveTo(r + 3, 0);
-    ctx.lineTo(-r * 0.85, r * 0.72);
-    ctx.lineTo(-r * 0.4, 0);
-    ctx.lineTo(-r * 0.85, -r * 0.72);
+    ctx.moveTo(r + 5, 0);
+    ctx.lineTo(r * 0.18, r * 0.7);
+    ctx.lineTo(-r * 0.55, r * 0.48);
+    ctx.lineTo(-r * 1.05, r * 0.34);
+    ctx.lineTo(-r * 0.62, 0);
+    ctx.lineTo(-r * 1.05, -r * 0.34);
+    ctx.lineTo(-r * 0.55, -r * 0.48);
+    ctx.lineTo(r * 0.18, -r * 0.7);
     ctx.closePath();
-    ctx.fillStyle = this.bankT > 0 ? '#fde68a' : `rgba(125, 211, 252, ${0.55 + pct * 0.45})`;
+    ctx.fillStyle = hull;
     ctx.fill();
-    ctx.beginPath();
-    ctx.fillStyle = this.bankT > 0 ? 'rgba(251, 191, 36, 0.7)' : 'rgba(56, 189, 248, 0.55)';
-    ctx.moveTo(-r * 0.85, r * 0.28);
-    ctx.lineTo(-r * 1.55, 0);
-    ctx.lineTo(-r * 0.85, -r * 0.28);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.strokeStyle = this.bankT > 0 ? 'rgba(251, 191, 36, 0.95)' : 'rgba(56, 189, 248, 0.9)';
-    ctx.lineWidth = 1.7;
-    ctx.arc(0, 0, r + 4, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = pattern(ctx, Atlas.carbon);
+    ctx.fillRect(-r * 1.2, -r, r * 2.6, r * 2);
+    ctx.restore();
+    ctx.strokeStyle = live;
+    ctx.lineWidth = 1.35;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.fillStyle = '#0f172a';
-    ctx.arc(-r * 0.12, 0, r * 0.28, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(-r * 0.22, -r * 0.18, r * 0.5, r * 0.36);
+    ctx.strokeStyle = live;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(-r * 0.22, -r * 0.18, r * 0.5, r * 0.36);
+    ctx.fillStyle = live;
+    ctx.fillRect(-r * 1.22, -1.2, r * 0.48, 2.4);
+    ctx.fillRect(-r * 0.18, r * 0.52, r * 0.58, 1.6);
+    ctx.fillRect(-r * 0.18, -r * 0.52 - 1.6, r * 0.58, 1.6);
+    ctx.fillStyle = '#1a1a16';
+    ctx.fillRect(-r * 0.95, r * 0.58, 3.2, 5);
+    ctx.fillStyle = live;
+    ctx.fillRect(-r * 0.95, r * 0.58 + 5 * (1 - pct), 3.2, 5 * pct);
     ctx.restore();
   }
 }

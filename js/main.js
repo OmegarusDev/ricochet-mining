@@ -3,8 +3,10 @@ import { SoundEngine } from './audio/SoundEngine.js';
 import { GameEngine } from './engine/GameEngine.js';
 import { Shell } from './ui/Shell.js';
 import { registerPwa } from './pwa.js';
+import { installCssTextures } from './view/Proc.js';
 
 function boot() {
+  installCssTextures();
   registerPwa();
 
   const { state, offline } = StorageManager.load();

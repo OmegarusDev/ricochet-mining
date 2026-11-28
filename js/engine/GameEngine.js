@@ -731,6 +731,8 @@ export class GameEngine {
       progress: jobProgress(job, this.state.stats),
       label: jobLabel(job)
     }));
+    const next = this.nextSector();
+    const nextNeed = next ? sectorUnlockNeed(next, this.stats) : 0;
     return {
       credits: this.state.credits,
       drones: this.drones.length,
@@ -764,7 +766,13 @@ export class GameEngine {
         : TUTORIAL_STEPS[this.state.flags.tutorialStep] || null,
       toasts: this.toasts,
       rocks: this.asteroids.length,
-      maxAsteroids: this.fieldCap()
+      maxAsteroids: this.fieldCap(),
+      elapsed: this.elapsed,
+      comboWindow: this.stats.comboWindow || 1.4,
+      windUpCap: this.stats.windUpCap || 0,
+      loose: this.particles.reduce((n, particle) => n + (particle.collected ? 0 : 1), 0),
+      nextNeed,
+      nextShort: next?.short || ''
     };
   }
 
@@ -1013,7 +1021,7 @@ export class GameEngine {
     if (this.stats.bankShot > 0) {
       drone.bankT = 0.5;
     }
-    this._spawnSparks(sparkX, sparkY, this.stats.bankShot > 0 ? '#fbbf24' : '#7dd3fc', 8);
+        this._spawnSparks(sparkX, sparkY, this.stats.bankShot > 0 ? '#ff9f1a' : '#d6ff3a', 8);
     this.sound.playBounce();
     if (this.stats.bankShot > 0 && !this.state.flags.seenBank) {
       this.state.flags.seenBank = true;
@@ -1074,7 +1082,7 @@ export class GameEngine {
         }
         damage = Math.max(1, Math.floor(damage));
         this._strikeAsteroid(asteroid, damage, impact, { tap: false, crit, bank: banked });
-        this._spawnSparks(impact.x, impact.y, banked ? '#fbbf24' : crit ? '#fde047' : '#7dd3fc', crit ? 10 : 5);
+        this._spawnSparks(impact.x, impact.y, banked ? '#ff9f1a' : crit ? '#d6ff3a' : '#e8e4d8', crit ? 10 : 5);
         if ((crit || banked) && this.state.settings.haptics && navigator.vibrate) {
           navigator.vibrate(crit ? 16 : 10);
         }
@@ -1121,7 +1129,7 @@ export class GameEngine {
       if (rebate > 0) {
         this.state.credits += rebate;
         this.state.stats.lifetimeCredits += rebate;
-        this._spawnFloat(drone.pos.x, drone.pos.y, `+$${formatCredits(rebate)}`, '#7dd3fc');
+        this._spawnFloat(drone.pos.x, drone.pos.y, `+$${formatCredits(rebate)}`, '#d6ff3a');
       }
       this._absorbChip(
         spawnSalvageChip(
@@ -1198,7 +1206,6 @@ export class GameEngine {
     if (this.event && this.event.ttl > 0) {
       this.event.ttl -= dt;
       if (this.event.ttl <= 0) {
-        this.pushToast(`${this.event.name} ended`);
         this.event = null;
         this.refreshStats();
       }
@@ -1210,7 +1217,6 @@ export class GameEngine {
       if (this.state.stats.taps >= 8 && Math.random() < 0.62) {
         this.event = rollEvent(this.state);
         this.refreshStats();
-        this.pushToast(this.event.name);
         this.sound.playEvent();
         this.markDirty();
       }

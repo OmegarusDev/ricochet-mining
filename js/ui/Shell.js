@@ -1,5 +1,4 @@
 import {
-  GROUP_BLURBS,
   SECTORS,
   UPGRADE_DEFS,
   groupedUpgrades,
@@ -7,6 +6,7 @@ import {
   requirementList,
   requirementText,
   sectorUnlockNeed,
+  TAB_META,
   upgradeCost
 } from './Upgrades.js';
 import { formatCredits, formatDuration } from '../engine/GameEngine.js';
@@ -29,6 +29,36 @@ const LOOP_BUYS = new Set([
   'faster_haulers',
   'faster_dump'
 ]);
+
+function isIdleRead(value) {
+  const raw = String(value ?? '')
+    .replace(/−/g, '-')
+    .replace(/,/g, '')
+    .trim();
+  if (!raw) {
+    return true;
+  }
+  const s = raw.toLowerCase();
+  if (s === 'off') {
+    return true;
+  }
+  if (s.startsWith('×') || s.startsWith('x')) {
+    const n = Number(s.slice(1));
+    return Number.isFinite(n) && Math.abs(n - 1) < 0.005;
+  }
+  const n = parseFloat(s.replace(/^[+$]/, ''));
+  return Number.isFinite(n) && Math.abs(n) < 0.005;
+}
+
+function readoutState(view) {
+  const idle = !view.maxed && isIdleRead(view.now);
+  const same = !view.maxed && String(view.now) === String(view.next);
+  return {
+    hideNow: idle,
+    hideStep: view.maxed || same,
+    hideArr: idle
+  };
+}
 
 export class Shell {
   constructor(engine) {
@@ -110,7 +140,24 @@ export class Shell {
       settingsBtn: document.getElementById('btn-settings'),
       settingsModal: document.getElementById('settings-modal'),
       settingsClose: document.getElementById('settings-close'),
-      speedHud: document.getElementById('btn-speed')
+      speedHud: document.getElementById('btn-speed'),
+      clock: document.getElementById('stat-clock'),
+      warpLab: document.getElementById('warp-lab'),
+      warpFill: document.getElementById('warp-fill'),
+      sparkLine: document.getElementById('rate-spark-line'),
+      rocks: document.getElementById('stat-rocks'),
+      fleetHud: document.getElementById('stat-fleet'),
+      loose: document.getElementById('stat-loose'),
+      laserState: document.getElementById('laser-state'),
+      comboChip: document.getElementById('combo-chip'),
+      combo: document.getElementById('stat-combo'),
+      windTrack: document.getElementById('wind-track'),
+      windFill: document.getElementById('wind-fill'),
+      deployFill: document.getElementById('deploy-fill'),
+      buyFill: document.getElementById('buy-fill'),
+      bayLine: document.getElementById('bay-line'),
+      bayReady: document.getElementById('bay-ready'),
+      tapMeter: document.getElementById('tap-meter')
     };
     this._bind();
     if (typeof this._desktopMq.addEventListener === 'function') {
@@ -682,7 +729,9 @@ export class Shell {
     this.els.app.dataset.sheet = this.sheetOpen ? '1' : '0';
     this.els.shop.dataset.open = this.sheetOpen ? '1' : '0';
     this.els.handle.setAttribute('aria-expanded', this.sheetOpen ? 'true' : 'false');
-    this.els.sheetLabel.textContent = 'Upgrades';
+    if (this.els.sheetLabel) {
+      this.els.sheetLabel.textContent = 'Shop';
+    }
     const drawer = document.getElementById('sheet-drawer');
     if (drawer) {
       const show = this.sheetOpen || this._desktopMq.matches;
@@ -693,12 +742,19 @@ export class Shell {
       this._updateTabs(snap);
       this._updateUpgradeButtons(snap);
     }
-    if (this._desktopMq.matches) {
-      requestAnimationFrame(() => {
-        this.fitCanvas();
-        requestAnimationFrame(() => this.fitCanvas());
-      });
-    }
+    this._refitFieldForSheet();
+  }
+
+  _refitFieldForSheet() {
+    const run = () => {
+      this.engine.fitNeeded = true;
+      this.fitCanvas();
+    };
+    run();
+    requestAnimationFrame(() => {
+      run();
+      requestAnimationFrame(run);
+    });
   }
 
   revealedTabs(snap) {
@@ -747,7 +803,7 @@ export class Shell {
       return;
     }
     btn.classList.remove('hidden');
-    btn.textContent = this.installEvent ? 'Install app' : 'How to install';
+    btn.textContent = this.installEvent ? 'Install' : 'Install';
   }
 
   pollHold() {
@@ -775,12 +831,10 @@ export class Shell {
     this.els.shop.querySelectorAll('.upgrade-card.is-info').forEach((item) => {
       item.classList.remove('is-info');
       item.setAttribute('aria-expanded', 'false');
-      item.querySelector('.upgrade-info')?.setAttribute('hidden', '');
     });
     if (!open) {
       card.classList.add('is-info');
       card.setAttribute('aria-expanded', 'true');
-      card.querySelector('.upgrade-info')?.removeAttribute('hidden');
     }
     return true;
   }
@@ -820,22 +874,181 @@ export class Shell {
     if (!next) {
       return true;
     }
-    document.getElementById('expand-title').textContent = `Warp to ${next.name}`;
+    document.getElementById('expand-title').textContent = `Warp to ${next.short}`;
     document.getElementById('expand-copy').textContent =
-      `Laser, drills, and haul upgrades reset. Keep Forever upgrades stay. You keep ${Math.round(this.engine.stats.salvageKeep * 100)}% of your cash plus any warp bonus cash.`;
+      `Loop resets. ∞ stays. Keep ${Math.round(this.engine.stats.salvageKeep * 100)}% cash.`;
     this._show(this.els.expandModal);
     return true;
   }
 
   setTab(name) {
     this.activeTab = name;
-    this.els.sheetLabel.textContent = 'Upgrades';
+    if (this.els.sheetLabel) {
+      this.els.sheetLabel.textContent = 'Shop';
+    }
     this.tabButtons.forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.tab === name);
     });
     document.querySelectorAll('.tab-page').forEach((page) => {
       page.classList.toggle('active', page.id === `tab-${name}`);
     });
+    this._updateBayChrome();
+  }
+
+  _tabMeta(id) {
+    const i = TAB_META.findIndex((tab) => tab.id === id);
+    const tab = TAB_META[i] || { id, label: id };
+    return { code: String(i + 1).padStart(2, '0'), label: tab.label.toUpperCase() };
+  }
+
+  _formatClock(elapsed) {
+    const s = Math.max(0, Math.floor(elapsed || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) {
+      return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+    return `${m}:${String(sec).padStart(2, '0')}`;
+  }
+
+  _sparkPoints() {
+    const samples = this.engine.wealthSamples || [];
+    if (samples.length < 2) {
+      return '0,18 72,18';
+    }
+    let min = Infinity;
+    let max = -Infinity;
+    for (const sample of samples) {
+      if (sample.w < min) min = sample.w;
+      if (sample.w > max) max = sample.w;
+    }
+    const span = Math.max(1, max - min);
+    const t0 = samples[0].t;
+    const dt = Math.max(0.25, samples[samples.length - 1].t - t0);
+    return samples
+      .map((sample) => {
+        const x = ((sample.t - t0) / dt) * 72;
+        const y = 18 - ((sample.w - min) / span) * 16;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  }
+
+  _upgradeView(def, upgrades, credits) {
+    const unlocked = isUnlocked(def, upgrades);
+    const level = upgrades[def.id] || 0;
+    const maxed = level >= def.maxLevel;
+    const cost = upgradeCost(def, level);
+    const canBuy = unlocked && !maxed && credits >= cost;
+    const now = def.describe(level);
+    const next = maxed ? 'MAX' : def.describe(level + 1);
+    const pct = Math.round((level / Math.max(1, def.maxLevel)) * 100);
+    return { unlocked, level, maxed, cost, canBuy, now, next, pct };
+  }
+
+  _updateBayChrome(snap) {
+    const meta = this._tabMeta(this.activeTab);
+    if (this.els.bayLine) {
+      this.els.bayLine.textContent = `${meta.code} ${meta.label}`;
+    }
+    if (!snap && this.els.bayReady) {
+      return;
+    }
+    if (snap) {
+      this._updateTabPips(snap);
+    }
+  }
+
+  _updateTabPips(snap) {
+    const counts = { tap: 0, fleet: 0, haul: 0, scan: 0, sector: 0 };
+    for (const def of UPGRADE_DEFS) {
+      if (def.hidden) continue;
+      if (!isUnlocked(def, snap.upgrades)) continue;
+      const level = snap.upgrades[def.id] || 0;
+      if (level >= def.maxLevel) continue;
+      if (snap.credits >= upgradeCost(def, level)) {
+        counts[def.tab] = (counts[def.tab] || 0) + 1;
+      }
+    }
+    this.tabButtons.forEach((tab) => {
+      const pip = tab.querySelector('.tab-pip');
+      if (!pip) return;
+      const n = counts[tab.dataset.tab] || 0;
+      pip.textContent = n ? String(n) : '';
+      pip.hidden = n === 0;
+    });
+    if (this.els.bayReady) {
+      const n = counts[this.activeTab] || 0;
+      this.els.bayReady.textContent = `${n} READY`;
+      this.els.bayReady.classList.toggle('on', n > 0);
+    }
+  }
+
+  _patchInstruments(snap) {
+    if (this.els.clock) {
+      this.els.clock.textContent = this._formatClock(snap.elapsed);
+    }
+    const hasNext = Boolean(snap.nextShort);
+    const warpFrac = hasNext
+      ? Math.max(0, Math.min(1, snap.totalOreHarvested / Math.max(1, snap.nextNeed)))
+      : 1;
+    if (this.els.warpFill) {
+      this.els.warpFill.style.width = `${Math.round(warpFrac * 100)}%`;
+    }
+    if (this.els.warpLab) {
+      const show = hasNext && warpFrac > 0.005;
+      this.els.warpLab.hidden = !show;
+      this.els.warpLab.textContent = show ? `${Math.round(warpFrac * 100)}%` : '';
+    }
+    if (this.els.sparkLine) {
+      this.els.sparkLine.setAttribute('points', this._sparkPoints());
+    }
+    if (this.els.rocks) {
+      this.els.rocks.textContent = `${snap.rocks}/${snap.maxAsteroids}`;
+    }
+    if (this.els.fleetHud) {
+      const on = snap.maxDrones > 0;
+      this.els.fleetHud.hidden = !on;
+      this.els.fleetHud.textContent = on ? `${snap.drones}/${snap.maxDrones}` : '';
+    }
+    if (this.els.loose) {
+      const n = snap.loose || 0;
+      this.els.loose.hidden = n <= 0;
+      this.els.loose.textContent = n > 0 ? String(n) : '';
+    }
+    const combo = snap.combo || 0;
+    if (this.els.combo) {
+      this.els.combo.textContent = String(combo);
+    }
+    if (this.els.comboChip) {
+      this.els.comboChip.hidden = combo < 2;
+      this.els.comboChip.classList.toggle('hot', combo >= 6);
+    }
+    const cooling = snap.tapCooldown > 0.02;
+    const winding = (snap.windUp || 0) > 0 && (snap.chargeT || 0) > 0.08 && !cooling;
+    if (this.els.laserState) {
+      const label = cooling ? 'COOL' : winding ? 'WIND' : '';
+      this.els.laserState.hidden = !label;
+      this.els.laserState.textContent = label;
+    }
+    if (this.els.tapMeter) {
+      this.els.tapMeter.classList.toggle('cool', cooling);
+      this.els.tapMeter.classList.toggle('wound', winding);
+    }
+    const windOn = (snap.windUp || 0) > 0;
+    if (this.els.windTrack) {
+      this.els.windTrack.hidden = !windOn;
+    }
+    if (this.els.windFill && windOn) {
+      const cap = Math.max(0.05, snap.windUpCap || 0.22);
+      const frac = Math.max(0, Math.min(1, ((snap.chargeT || 0) * snap.windUp) / cap));
+      this.els.windFill.style.transform = `scaleX(${frac})`;
+    }
+    if (this.els.deployFill) {
+      const frac = snap.maxDrones > 0 ? Math.min(1, snap.drones / snap.maxDrones) : 0;
+      this.els.deployFill.style.width = `${Math.round(frac * 100)}%`;
+    }
   }
 
   syncSettings() {
@@ -882,10 +1095,7 @@ export class Shell {
         if (!cards) {
           return '';
         }
-        const blurb = GROUP_BLURBS[group.title]
-          ? `<p class="group-blurb">${GROUP_BLURBS[group.title]}</p>`
-          : '';
-        return `<h2 class="group-title">${group.title}</h2>${blurb}<div class="upgrade-grid">${cards}</div>`;
+        return `<div class="upgrade-group"><div class="upgrade-grid">${cards}</div></div>`;
       })
       .join('');
   }
@@ -894,45 +1104,32 @@ export class Shell {
     const sector = this.engine.stats.sector;
     const here = new Set((sector.tiers || []).map((t) => t.id));
     const rows = Object.values(ASTEROID_TIERS)
-      .map((tier) => {
-        const on = here.has(tier.id);
-        return `<li class="${on ? 'here' : 'away'}"><span style="color:${tier.color}">●</span> ${tier.name} · HP ${tier.baseHp} · $${tier.unitValue}/shard${on ? ' · in sector' : ''}</li>`;
-      })
+      .filter((tier) => here.has(tier.id))
+      .map((tier) => `<li><span style="color:${tier.color}">●</span> ${tier.name} $${tier.unitValue}</li>`)
       .join('');
-    return `<h2 class="group-title">Rock catalog</h2><p class="group-blurb">Highlighted types can spawn on this claim. Elites can appear as a marked variant of any of them.</p><ul class="rock-catalog">${rows}</ul>`;
+    return `<div class="upgrade-group"><ul class="rock-catalog">${rows}</ul></div>`;
   }
 
   _cardHtml(def, upgrades, credits) {
-    const unlocked = isUnlocked(def, upgrades);
-    const level = upgrades[def.id] || 0;
-    const maxed = level >= def.maxLevel;
-    const cost = upgradeCost(def, level);
-    const canBuy = unlocked && !maxed && credits >= cost;
-    const badge = def.permanent ? '<span class="perm">Keep forever</span>' : '';
-    const lock = unlocked ? '' : `<span class="lock">Needs ${requirementText(def)}</span>`;
-    const meta = `Lv ${level}/${def.maxLevel} · ${def.describe(level)}`;
+    const view = this._upgradeView(def, upgrades, credits);
+    const flags = readoutState(view);
+    const badge = def.permanent ? '<span class="perm" title="Kept on warp">∞</span>' : '';
+    const need = view.unlocked ? '' : requirementText(def);
+    const cls = `upgrade-card${view.maxed ? ' maxed' : ''}${view.unlocked ? '' : ' locked'}${view.canBuy ? ' can' : ''}`;
+    const step = `<span class="upgrade-to"${flags.hideStep ? ' hidden' : ''}><span class="upgrade-arr" aria-hidden="true"${flags.hideArr ? ' hidden' : ''}>&gt;</span><em class="upgrade-next">${view.next}</em></span>`;
+    const read = `<span class="upgrade-read"><span class="upgrade-now"${flags.hideNow ? ' hidden' : ''}>${view.now}</span>${step}</span>`;
+    const line = `<div class="upgrade-line"><h3>${def.name}</h3> ${read}${badge}</div>`;
     return `
-      <article class="upgrade-card${maxed ? ' maxed' : ''}${unlocked ? '' : ' locked'}" data-upgrade="${def.id}" aria-expanded="false">
+      <article class="${cls}" data-upgrade="${def.id}" aria-expanded="false">
         <div class="upgrade-buy">
           <div class="upgrade-main">
-            <div class="upgrade-head">
-              <h3>${def.name}</h3>
-              ${badge}${lock}
-            </div>
-            <p class="upgrade-meta">${meta}</p>
+            ${line}
+            <div class="lv-track" aria-hidden="true"><i style="width:${view.pct}%"></i></div>
+            <p class="upgrade-help">${def.help || ''}</p>
           </div>
-          <button type="button" data-buy="${def.id}" ${canBuy ? '' : 'disabled'}>
-            ${!unlocked ? 'Locked' : maxed ? 'MAX' : `Buy · $${formatCredits(cost)}`}
+          <button type="button" data-buy="${def.id}" ${view.canBuy ? '' : 'disabled'}${need ? ` title="Need ${need}"` : ''}>
+            ${view.maxed ? 'Max' : `$${formatCredits(view.cost)}`}
           </button>
-        </div>
-        <div class="upgrade-info" hidden>
-          <div class="upgrade-head">
-            <h3>${def.name}</h3>
-            ${badge}
-          </div>
-          <p class="upgrade-help">${def.help || def.describe(level)}</p>
-          <p class="upgrade-meta">${meta}</p>
-          <p class="upgrade-info-hint">Tap to return</p>
         </div>
       </article>
     `;
@@ -944,37 +1141,42 @@ export class Shell {
       return;
     }
     const card = document.querySelector(`[data-upgrade="${id}"]`);
-    if (!card) {
+    if (!card || !card.querySelector('.lv-track')) {
       this.renderUpgrades(true);
       return;
     }
-    const upgrades = this.engine.state.upgrades;
-    const credits = this.engine.state.credits;
-    const unlocked = isUnlocked(def, upgrades);
-    const level = upgrades[id] || 0;
-    const maxed = level >= def.maxLevel;
-    const cost = upgradeCost(def, level);
-    const canBuy = unlocked && !maxed && credits >= cost;
-    card.classList.toggle('maxed', maxed);
-    card.classList.toggle('locked', !unlocked);
-    const meta = card.querySelectorAll('.upgrade-meta');
-    const line = `Lv ${level}/${def.maxLevel} · ${def.describe(level)}`;
-    meta.forEach((el) => {
-      el.textContent = line;
+    const view = this._upgradeView(def, this.engine.state.upgrades, this.engine.state.credits);
+    const flags = readoutState(view);
+    card.classList.toggle('maxed', view.maxed);
+    card.classList.toggle('locked', !view.unlocked);
+    card.classList.toggle('can', view.canBuy);
+    const bar = card.querySelector('.lv-track i');
+    if (bar) {
+      bar.style.width = `${view.pct}%`;
+    }
+    card.querySelectorAll('.upgrade-now').forEach((el) => {
+      el.textContent = view.now;
+      el.hidden = flags.hideNow;
+    });
+    card.querySelectorAll('.upgrade-next').forEach((el) => {
+      el.textContent = view.next;
+    });
+    card.querySelectorAll('.upgrade-to').forEach((el) => {
+      el.hidden = flags.hideStep;
+    });
+    card.querySelectorAll('.upgrade-arr').forEach((el) => {
+      el.hidden = flags.hideArr;
     });
     const button = card.querySelector('[data-buy]');
     if (button) {
-      button.disabled = !canBuy;
-      button.textContent = !unlocked ? 'Locked' : maxed ? 'MAX' : `Buy · $${formatCredits(cost)}`;
-    }
-    const lock = card.querySelector('.lock');
-    if (!unlocked && !lock) {
-      const head = card.querySelector('.upgrade-head');
-      if (head) {
-        head.insertAdjacentHTML('beforeend', `<span class="lock">Needs ${requirementText(def)}</span>`);
+      button.disabled = !view.canBuy;
+      button.textContent = view.maxed ? 'Max' : `$${formatCredits(view.cost)}`;
+      const need = view.unlocked ? '' : requirementText(def);
+      if (need) {
+        button.title = `Need ${need}`;
+      } else {
+        button.removeAttribute('title');
       }
-    } else if (unlocked && lock) {
-      lock.remove();
     }
   }
 
@@ -987,45 +1189,40 @@ export class Shell {
         const cards = group.items
           .map((def) => this._cardHtml(def, this.engine.state.upgrades, this.engine.state.credits))
           .join('');
-        const blurb = GROUP_BLURBS[group.title]
-          ? `<p class="group-blurb">${GROUP_BLURBS[group.title]}</p>`
-          : '';
-        return `<h2 class="group-title">${group.title}</h2>${blurb}<div class="upgrade-grid">${cards}</div>`;
+        return `<div class="upgrade-group"><div class="upgrade-grid">${cards}</div></div>`;
       })
       .join('');
 
-    const sectors = SECTORS.map((sector) => {
+    const map = `<div class="star-map">${SECTORS.map((sector) => {
       const isCurrent = sector.level === current;
       const need = sectorUnlockNeed(sector, stats);
-      const canExpand = sector.level === current + 1 && harvested >= need;
-      let status = 'Locked';
-      if (isCurrent) status = 'Active claim';
-      else if (sector.level < current) status = 'Charted';
-      else if (canExpand) status = 'Ready to expand';
-      const expandBtn = canExpand
-        ? `<button type="button" data-expand="${sector.level}">Expand sector</button>`
-        : sector.level === current + 1
-          ? `<button type="button" disabled data-sector-need="${need}">Need $${formatCredits(Math.max(0, need - harvested))} more</button>`
-          : sector.level > current
-            ? `<button type="button" disabled>Need $${formatCredits(need)} lifetime</button>`
-            : '';
-      const tiers = sector.tiers.map((t) => `${t.id} ${Math.round(t.weight * 100)}%`).join(', ');
-      return `
-        <article class="sector-card${isCurrent ? ' current' : ''}${sector.level > current ? ' locked' : ''}">
-          <h3>Sector ${sector.level}: ${sector.short}</h3>
-          <p class="sector-meta">
-            ${sector.name}<br />
-            ${sector.lore || ''}<br />
-            Income ×${sector.incomeMult}<br />
-            ${tiers}<br />
-            ${status}
-          </p>
-          ${expandBtn}
-        </article>
-      `;
-    }).join('');
+      const done = sector.level < current;
+      const next = sector.level === current + 1;
+      const ready = next && harvested >= need;
+      const frac = next
+        ? Math.min(1, harvested / Math.max(1, need))
+        : done || isCurrent
+          ? 1
+          : 0;
+      const cls = `star-cell${isCurrent ? ' here' : ''}${ready ? ' ready' : ''}${done ? ' done' : ''}${sector.level > current ? ' lock' : ''}`;
+      const expand = ready ? ` data-expand="${sector.level}"` : '';
+      return `<button type="button" class="${cls}"${expand}${ready ? '' : ' disabled'}>
+        <span class="star-nm">S${sector.level}</span>
+        <i class="star-bar" style="width:${Math.round(frac * 100)}%"></i>
+      </button>`;
+    }).join('')}</div>`;
 
-    this.els.sector.innerHTML = `${charter}<h2 class="group-title">Star map</h2>${sectors}`;
+    const nextSec = SECTORS.find((sector) => sector.level === current + 1);
+    let focus = '';
+    if (nextSec) {
+      const need = sectorUnlockNeed(nextSec, stats);
+      const canExpand = harvested >= need;
+      if (canExpand) {
+        focus = `<div class="warp-cta"><button type="button" data-expand="${nextSec.level}">Warp S${nextSec.level} ${nextSec.short}</button></div>`;
+      }
+    }
+
+    this.els.sector.innerHTML = `${charter}${map}${focus}`;
   }
 
   nextRecommended(snap) {
@@ -1065,10 +1262,14 @@ export class Shell {
     if (!rec) {
       this.els.nextBuy.dataset.buy = '';
       this.els.nextBuy.disabled = true;
+      this.els.nextBuy.classList.remove('can');
       if (this.els.nextBuyLabel) {
-        this.els.nextBuyLabel.textContent = 'All bought';
+        this.els.nextBuyLabel.textContent = 'Max';
       } else {
-        this.els.nextBuy.textContent = 'All bought';
+        this.els.nextBuy.textContent = 'Max';
+      }
+      if (this.els.buyFill) {
+        this.els.buyFill.style.width = '100%';
       }
       return;
     }
@@ -1076,21 +1277,27 @@ export class Shell {
     this.els.nextBuy.dataset.buy = rec.def.id;
     this.els.nextBuy.disabled = !can;
     if (this.els.nextBuyLabel) {
-      this.els.nextBuyLabel.textContent = `${rec.def.name} · $${formatCredits(rec.cost)}`;
+      this.els.nextBuyLabel.textContent = `${rec.def.name} $${formatCredits(rec.cost)}`;
     } else {
-      this.els.nextBuy.textContent = `${rec.def.name} · $${formatCredits(rec.cost)}`;
+      this.els.nextBuy.textContent = `${rec.def.name} $${formatCredits(rec.cost)}`;
     }
+    if (this.els.buyFill) {
+      const frac = rec.cost > 0 ? Math.min(1, snap.credits / rec.cost) : 1;
+      this.els.buyFill.style.width = `${Math.round(frac * 100)}%`;
+    }
+    this.els.nextBuy.classList.toggle('can', can);
   }
 
   update() {
     const snap = this.engine.hudSnapshot();
     this.els.credits.textContent = formatCredits(snap.credits);
-    this.els.rate.textContent = snap.rate.toFixed(1);
+    this.els.rate.textContent = Math.max(0, snap.rate).toFixed(1);
     if (this.els.cargo) {
       this.els.cargo.textContent = `${snap.cargoUsed}/${snap.cargoMax}`;
       this.els.cargo.classList.toggle('full', snap.cargoMax > 0 && snap.cargoUsed >= snap.cargoMax);
     }
     this.els.sectorBadge.textContent = `S${snap.sector.level} ${snap.sector.short}`;
+    this._patchInstruments(snap);
     const hud = this.els.hud;
     const hudSig = [
       this.els.credits.textContent,
@@ -1106,9 +1313,10 @@ export class Shell {
     const ready = snap.tapInterval <= 0 ? 1 : 1 - snap.tapCooldown / snap.tapInterval;
     this.els.tapFill.style.transform = `scaleX(${Math.max(0, Math.min(1, ready))})`;
     this.els.tapFill.classList.toggle('wound', (snap.windUp || 0) > 0 && (snap.chargeT || 0) > 0.25);
-    if (this.sheetOpen) {
+    if (this.sheetOpen || this._desktopMq.matches) {
       this._updateTabs(snap);
       this._updateUpgradeButtons(snap);
+      this._updateBayChrome(snap);
     }
     this._updateDeploy(snap);
     this.patchPeek();
@@ -1147,24 +1355,33 @@ export class Shell {
     const atCap = snap.drones >= snap.maxDrones;
     const cost = snap.launchCost;
     const count = `${snap.drones}/${snap.maxDrones}`;
+    let hint = 'Launch';
     if (atCap) {
-      this.els.deployHint.textContent = 'drills';
-      this.els.deployLabel.textContent = `${count} full`;
+      hint = 'Full';
+    } else if (snap.manualCooldown > 0) {
+      hint = 'Wait';
+    }
+    if (this.els.deployHint) {
+      this.els.deployHint.textContent = hint;
+    }
+    if (atCap) {
+      this.els.deployLabel.textContent = count;
       this.els.deploy.disabled = true;
+      this.els.deploy.setAttribute('aria-label', `Full ${count}`);
       return;
     }
     if (snap.manualCooldown > 0) {
-      this.els.deployHint.textContent = 'drilling';
-      this.els.deployLabel.textContent = `${count} · ${snap.manualCooldown.toFixed(1)}s`;
+      this.els.deployLabel.textContent = `${count} ${snap.manualCooldown.toFixed(1)}s`;
       this.els.deploy.disabled = true;
+      this.els.deploy.setAttribute('aria-label', `Wait ${count}`);
       return;
     }
     const auto = snap.autoLaunchEnabled
-      ? ` · auto ${Math.max(0, snap.autoDeployTimer).toFixed(1)}s`
+      ? ` ${Math.max(0, snap.autoDeployTimer).toFixed(1)}s`
       : '';
-    this.els.deployHint.textContent = 'buy drill';
-    this.els.deployLabel.textContent = `${count} · $${formatCredits(cost)}${auto}`;
+    this.els.deployLabel.textContent = `${count} $${formatCredits(cost)}${auto}`;
     this.els.deploy.disabled = snap.credits < cost;
+    this.els.deploy.setAttribute('aria-label', `Launch ${count} $${formatCredits(cost)}`);
   }
 
   _updateUpgradeButtons(snap) {
@@ -1200,37 +1417,47 @@ export class Shell {
     if (sig !== this._sectorSig) {
       this._sectorSig = sig;
       this.renderSectors();
-      return;
     }
-    const btn = this.els.sector.querySelector('[data-sector-need]');
-    if (!btn || ready) {
-      return;
-    }
-    btn.textContent = `Need $${formatCredits(Math.max(0, need - snap.totalOreHarvested))} more`;
   }
 
   _updateLedger(snap) {
     const s = snap.stats;
     const rebound = (snap.upgrades.rebound || 0) > 0;
     if (this.els.rank) {
-      this.els.rank.textContent = `${companyRank(s.lifetimeCredits)} · lifetime $${formatCredits(s.lifetimeCredits)}`;
+      this.els.rank.textContent = `${companyRank(s.lifetimeCredits)}  $${formatCredits(s.lifetimeCredits)}`;
     }
-    this.els.ledger.textContent =
-      `Taps ${s.taps.toLocaleString('en-US')} · Launches ${s.launches} · Lost ${s.probesLost} drills · Dumps ${s.deposits} · Rocks ${s.asteroidsBroken} · Elites ${s.elitesBroken || 0} · Lucky hits ${s.crits} · Walls ${s.wallBounces || 0}${
-        rebound ? ` · Rebounds ${s.bankHits || 0}` : ''
-      } · Jobs ${snap.jobsCompleted} · Warps ${s.warps || 0}`;
+    const rows = [
+      ['Taps', s.taps.toLocaleString('en-US')],
+      ['Launches', String(s.launches)],
+      ['Lost', String(s.probesLost)],
+      ['Dumps', String(s.deposits)],
+      ['Rocks', String(s.asteroidsBroken)],
+      ['Elites', String(s.elitesBroken || 0)],
+      ['Lucky', String(s.crits)],
+      ['Walls', String(s.wallBounces || 0)],
+      ['Jobs', String(snap.jobsCompleted)],
+      ['Warps', String(s.warps || 0)]
+    ];
+    if (rebound) {
+      rows.splice(8, 0, ['Rebounds', String(s.bankHits || 0)]);
+    }
+    this.els.ledger.innerHTML = rows
+      .filter(([, v]) => Number(String(v).replace(/,/g, '')) !== 0)
+      .map(([k, v]) => `<div class="tele-row"><span>${k}</span><b>${v}</b></div>`)
+      .join('');
     if (this.els.miles) {
       const claimed = new Set(this.engine.state.milestones || []);
-      this.els.miles.innerHTML = MILESTONES.map((mile) => {
-        const got = claimed.has(mile.id);
-        return `<li class="${got ? 'got' : ''}">${got ? '✓' : '○'} ${mile.name}${got ? ` · +$${mile.reward}` : ''}</li>`;
-      }).join('');
+      const got = MILESTONES.filter((mile) => claimed.has(mile.id));
+      const left = MILESTONES.length - got.length;
+      this.els.miles.innerHTML =
+        got.map((mile) => `<li class="got">✓ ${mile.name} +$${mile.reward}</li>`).join('') +
+        (left ? `<li class="left">${left} left</li>` : '');
     }
   }
 
   _updateJobs(snap) {
     const readyJobs = snap.jobs.filter((job) => job.progress >= job.amount);
-    this.els.jobPip.textContent = String(readyJobs.length);
+    this.els.jobPip.textContent = `${readyJobs.length}/${snap.jobs.length}`;
     this.els.jobBtn.classList.toggle('ready', readyJobs.length > 0);
     const sig = snap.jobs
       .map((job) => `${job.defId}:${job.label}:${Math.floor(job.progress)}:${job.amount}:${job.reward}`)
@@ -1240,7 +1467,7 @@ export class Shell {
     }
     this._jobsSig = sig;
     if (!snap.jobs.length) {
-      this.els.jobs.innerHTML = `<p class="jobs-empty">No contracts on the board.</p>`;
+      this.els.jobs.innerHTML = `<p class="jobs-empty">None</p>`;
       return;
     }
     this.els.jobs.innerHTML = snap.jobs
@@ -1249,18 +1476,16 @@ export class Shell {
         const pct = Math.round((job.progress / job.amount) * 100);
         const pay = `$${formatCredits(job.reward)}`;
         return `
-          <article class="job-card${ready ? ' ready' : ''}">
+          <article class="job-card${ready ? ' ready' : ''}" style="--p:${pct}%">
             <div class="job-row">
               <h3>${job.label}</h3>
               <span class="job-count">${Math.floor(job.progress)}/${job.amount}</span>
               ${
                 ready
-                  ? `<button type="button" data-claim="${index}">Claim ${pay}</button>`
+                  ? `<button type="button" data-claim="${index}">${pay}</button>`
                   : `<span class="job-pay">${pay}</span>`
               }
             </div>
-            <div class="job-track"><span style="width:${pct}%"></span></div>
-            ${job.blurb ? `<p class="job-hint">${job.blurb}</p>` : ''}
           </article>
         `;
       })
@@ -1274,7 +1499,10 @@ export class Shell {
     }
     this.els.eventBanner.classList.remove('hidden');
     this.els.eventBanner.style.borderColor = snap.event.color;
-    this.els.eventBanner.textContent = `${snap.event.name} · ${Math.ceil(snap.event.ttl)}s — ${snap.event.blurb}`;
+    const life = snap.event.duration || snap.event.ttl;
+    const frac = Math.max(0, Math.min(1, snap.event.ttl / Math.max(0.01, life)));
+    this.els.eventBanner.style.setProperty('--ttl', String(frac));
+    this.els.eventBanner.innerHTML = `<span class="event-name">${snap.event.name}</span><span class="event-ttl">${Math.ceil(snap.event.ttl)}s</span><i class="event-ttl-bar"></i>`;
   }
 
   _updateToasts(snap) {
@@ -1323,7 +1551,7 @@ export class Shell {
       return;
     }
     this.els.offlineSummary.textContent =
-      `Away ${formatDuration(offline.durationSec)}. Night crews recovered $${formatCredits(offline.gains)} (${formatDuration(offline.simSec)} sim).`;
+      `Away ${formatDuration(offline.durationSec)}. +$${formatCredits(offline.gains)}.`;
     this._show(this.els.offlineModal);
   }
 }

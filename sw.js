@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ricochet-v63';
+const CACHE_NAME = 'ricochet-v77';
 
 const PRECACHE_URLS = [
   './',
@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   './js/engine/Vector2D.js',
   './js/engine/StorageManager.js',
   './js/view/Renderer.js',
+  './js/view/Proc.js',
   './js/entities/Asteroid.js',
   './js/entities/MiningDrone.js',
   './js/entities/CollectorDrone.js',

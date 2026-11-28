@@ -35,7 +35,7 @@ export const ASTEROID_TIERS = {
     name: 'Comet',
     baseHp: 140,
     radius: 22,
-    color: '#67e8f9',
+    color: '#b8cfc4',
     yield: 2,
     unitValue: 7.5,
     drift: 42
@@ -81,7 +81,7 @@ export const ASTEROID_TIERS = {
     name: 'Voidglass',
     baseHp: 5200,
     radius: 60,
-    color: '#22d3ee',
+    color: '#6b8f7a',
     yield: 2,
     unitValue: 140.0
   },

@@ -1,6 +1,7 @@
 import { Vector2D } from '../engine/Vector2D.js';
 import { rockBite } from '../sim/Tuning.js';
 import { pickAsteroidTier } from '../content/Rocks.js';
+import { Atlas, pattern, stampGlow } from '../view/Proc.js';
 
 function randRange(min, max) {
   return min + Math.random() * (max - min);
@@ -202,11 +203,11 @@ export class Asteroid {
   }
 
   static buildVertices(radius) {
-    const n = 8 + Math.floor(Math.random() * 5);
+    const n = 6 + Math.floor(Math.random() * 3);
     const verts = [];
     for (let i = 0; i < n; i++) {
-      const theta = (Math.PI * 2 * i) / n;
-      const r = radius * (1 + randRange(-0.25, 0.25));
+      const theta = (Math.PI * 2 * i) / n + randRange(-0.08, 0.08);
+      const r = radius * (0.92 + randRange(0, 0.16));
       verts.push(new Vector2D(r * Math.cos(theta), r * Math.sin(theta)));
     }
     return verts;
@@ -277,7 +278,7 @@ export class Asteroid {
       return this._fill;
     }
     const r = this.radius;
-    const fill = ctx.createRadialGradient(-r * 0.32, -r * 0.38, r * 0.08, r * 0.1, r * 0.18, r * 1.15);
+    const fill = ctx.createLinearGradient(-r, -r, r, r);
     fill.addColorStop(0, this.strokeColor);
     fill.addColorStop(0.45, this.color);
     fill.addColorStop(1, this.shadeColor);
@@ -323,31 +324,40 @@ export class Asteroid {
     ctx.shadowBlur = 0;
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = `rgba(15, 23, 42, ${0.04 + damage * 0.42})`;
+    const r = this.radius;
+    ctx.globalAlpha = wrapFade * 0.46;
+    ctx.fillStyle = pattern(ctx, Atlas.rock);
     ctx.fill();
+    ctx.globalAlpha = wrapFade;
+    ctx.fillStyle = 'rgba(232, 228, 216, 0.1)';
+    ctx.beginPath();
+    ctx.moveTo(-r, -r);
+    ctx.lineTo(r * 0.25, -r);
+    ctx.lineTo(-r, r * 0.18);
+    ctx.fill();
+    ctx.fillStyle = `rgba(5, 5, 5, ${0.08 + damage * 0.45})`;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
     for (const speck of this.specks) {
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(15, 23, 42, ${speck.a + damage * 0.15})`;
-      ctx.arc(speck.x, speck.y, speck.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = `rgba(5, 5, 5, ${speck.a + damage * 0.18})`;
+      ctx.fillRect(speck.x, speck.y, speck.r * 1.4, speck.r * 1.4);
     }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
     for (const crack of this.cracks) {
       const grown = (damage - crack.unlock) / crack.grow;
       if (grown <= 0) {
         continue;
       }
       const t = Math.min(1, grown);
-      ctx.strokeStyle = `rgba(8, 15, 30, ${0.55 + t * 0.4})`;
+      ctx.strokeStyle = `rgba(5, 5, 5, ${0.6 + t * 0.35})`;
       ctx.lineWidth = crack.width * (0.85 + t * 0.85);
       strokePartial(ctx, crack.points, t);
-      ctx.strokeStyle = `rgba(51, 65, 85, ${0.28 + t * 0.35})`;
-      ctx.lineWidth = Math.max(0.5, crack.width * 0.35);
+      ctx.strokeStyle = `rgba(138, 134, 120, ${0.2 + t * 0.28})`;
+      ctx.lineWidth = Math.max(0.5, crack.width * 0.3);
       strokePartial(ctx, crack.points, t);
       if (this.crackFlash > 0) {
-        ctx.strokeStyle = `rgba(248, 250, 252, ${0.55 * (this.crackFlash / 0.2)})`;
-        ctx.lineWidth = Math.max(0.6, crack.width * 0.45);
+        ctx.strokeStyle = `rgba(232, 228, 216, ${0.5 * (this.crackFlash / 0.2)})`;
+        ctx.lineWidth = Math.max(0.6, crack.width * 0.4);
         strokePartial(ctx, crack.points, t);
       }
     }
@@ -360,7 +370,7 @@ export class Asteroid {
       ctx.lineTo(spall.points[1].x, spall.points[1].y);
       ctx.lineTo(spall.points[2].x, spall.points[2].y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillStyle = 'rgba(5, 5, 5, 0.78)';
       ctx.fill();
     }
     ctx.restore();
@@ -370,19 +380,34 @@ export class Asteroid {
       ctx.lineTo(this.vertices[i].x, this.vertices[i].y);
     }
     ctx.closePath();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'miter';
     ctx.strokeStyle = this.strokeColor;
     ctx.stroke();
     ctx.restore();
 
     if (this.elite) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      stampGlow(ctx, Atlas.payGlow, this.pos.x, this.pos.y, this.radius * 3.4, this.radius * 3.4);
+      ctx.restore();
+      const b = this.radius + 6;
+      ctx.strokeStyle = '#ff9f1a';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([5, 4]);
-      ctx.arc(this.pos.x, this.pos.y, this.radius + 5, 0, Math.PI * 2);
+      ctx.moveTo(this.pos.x - b, this.pos.y - b + 8);
+      ctx.lineTo(this.pos.x - b, this.pos.y - b);
+      ctx.lineTo(this.pos.x - b + 8, this.pos.y - b);
+      ctx.moveTo(this.pos.x + b - 8, this.pos.y - b);
+      ctx.lineTo(this.pos.x + b, this.pos.y - b);
+      ctx.lineTo(this.pos.x + b, this.pos.y - b + 8);
+      ctx.moveTo(this.pos.x + b, this.pos.y + b - 8);
+      ctx.lineTo(this.pos.x + b, this.pos.y + b);
+      ctx.lineTo(this.pos.x + b - 8, this.pos.y + b);
+      ctx.moveTo(this.pos.x - b + 8, this.pos.y + b);
+      ctx.lineTo(this.pos.x - b, this.pos.y + b);
+      ctx.lineTo(this.pos.x - b, this.pos.y + b - 8);
       ctx.stroke();
-      ctx.setLineDash([]);
     }
 
     const showBar = this.elite || damage > 0.04 || (scan.level || 0) >= 1;
@@ -390,10 +415,10 @@ export class Asteroid {
       const bw = Math.max(22, this.radius * 1.65);
       const x = this.pos.x - bw / 2;
       const y = this.pos.y - this.radius - 9;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-      ctx.fillRect(x, y, bw, 4);
-      ctx.fillStyle = this.elite ? '#fbbf24' : '#38bdf8';
-      ctx.fillRect(x, y, bw * Math.max(0, 1 - damage), 4);
+      ctx.fillStyle = 'rgba(10, 10, 10, 0.9)';
+      ctx.fillRect(x, y, bw, 3);
+      ctx.fillStyle = this.elite ? '#ff9f1a' : '#d6ff3a';
+      ctx.fillRect(x, y, bw * Math.max(0, 1 - damage), 3);
     }
     const scanLv = scan.level || 0;
     if (scanLv >= 2 || this.elite) {

@@ -1,5 +1,6 @@
 import { Vector2D } from '../engine/Vector2D.js';
 import { TUNING } from '../sim/Tuning.js';
+import { Atlas, stampGlow } from '../view/Proc.js';
 
 const CHIP_POOL = [];
 
@@ -50,30 +51,26 @@ export class OreParticle {
     if (!Number.isFinite(this.pos.x) || !Number.isFinite(this.pos.y)) {
       return;
     }
-    const pulseR = Math.max(0.5, this.radius * (reduced ? 1 : 1 + 0.16 * Math.sin(this.pulse)));
-    const dim = this.isMagnetized ? 1 : 0.52;
+    const pulseR = Math.max(0.8, this.radius * (reduced ? 1 : 1 + 0.1 * Math.sin(this.pulse)));
+    const dim = this.isMagnetized ? 1 : 0.62;
     ctx.save();
+    if (this.isMagnetized) {
+      ctx.globalCompositeOperation = 'lighter';
+      stampGlow(ctx, Atlas.payGlow, this.pos.x, this.pos.y, pulseR * 6, pulseR * 6);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.globalAlpha = dim;
     ctx.translate(this.pos.x, this.pos.y);
-    ctx.rotate(this.pulse * 0.35);
-    ctx.beginPath();
-    ctx.moveTo(0, -pulseR * 1.35);
-    ctx.lineTo(pulseR, 0);
-    ctx.lineTo(0, pulseR * 1.35);
-    ctx.lineTo(-pulseR, 0);
-    ctx.closePath();
+    ctx.rotate(Math.PI / 4 + this.pulse * 0.04);
     ctx.fillStyle = this.color;
-    ctx.fill();
-    ctx.strokeStyle = this.isMagnetized ? 'rgba(248, 250, 252, 0.9)' : 'rgba(226, 232, 240, 0.7)';
-    ctx.lineWidth = 1.15;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.45)';
-    ctx.beginPath();
-    ctx.moveTo(-pulseR * 0.15, -pulseR * 0.7);
-    ctx.lineTo(pulseR * 0.2, -pulseR * 0.15);
-    ctx.lineTo(-pulseR * 0.05, pulseR * 0.05);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(-pulseR, -pulseR, pulseR * 2, pulseR * 2);
+    ctx.strokeStyle = this.isMagnetized ? 'rgba(255, 240, 200, 0.95)' : 'rgba(232, 228, 216, 0.5)';
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-pulseR, -pulseR, pulseR * 2, pulseR * 2);
+    ctx.fillStyle = 'rgba(255, 255, 240, 0.45)';
+    ctx.fillRect(-pulseR * 0.42, -pulseR * 0.42, pulseR * 0.38, pulseR * 0.38);
+    ctx.fillStyle = 'rgba(5, 5, 5, 0.25)';
+    ctx.fillRect(pulseR * 0.08, pulseR * 0.08, pulseR * 0.55, pulseR * 0.55);
     ctx.restore();
   }
 }
@@ -132,7 +129,7 @@ export function spawnSalvageChip(pos, value) {
     pos: pos.copy(),
     vel: new Vector2D(Math.random() * 70 - 35, Math.random() * 40 - 70),
     value,
-    color: '#7dd3fc',
+    color: '#d6ff3a',
     radius: 3.6
   });
 }

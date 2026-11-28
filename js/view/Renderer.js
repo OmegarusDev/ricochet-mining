@@ -1,3 +1,5 @@
+import { Atlas, pattern, stampGlow } from './Proc.js';
+
 export class Renderer {
   constructor(engine) {
     this.engine = engine;
@@ -15,7 +17,7 @@ export class Renderer {
     const reduced = engine.state.settings.reducedMotion;
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#050910';
+    ctx.fillStyle = '#050505';
     ctx.fillRect(0, 0, engine.view.cssW, engine.view.cssH);
     this._drawVoid(ctx, engine.view.cssW, engine.view.cssH, reduced);
     engine.applyViewTransform();
@@ -26,13 +28,12 @@ export class Renderer {
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.clip();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-8, -8, W + 16, H + 16);
+    this._drawFloor(ctx, W, H);
     this._drawStars(ctx, W, H, reduced);
     this._drawNebula(ctx, W, H, reduced);
     this._drawSectorTint(ctx, W, H);
     this._drawGrid(ctx, W, H);
-    this._drawRail(ctx, W, H);
+    this._drawApproach(ctx, W, H);
     this._drawDepot(ctx);
     for (const asteroid of engine.asteroids) {
       asteroid.draw(ctx, engine.playfield, { level: engine.stats.scanLevel || 0 });
@@ -51,28 +52,11 @@ export class Renderer {
       drone.draw(ctx);
     }
     this._drawFloating(ctx);
-    if (engine.combo >= 2) {
-      ctx.fillStyle = '#fde047';
-      ctx.font = '800 16px ui-monospace, SFMono-Regular, Menlo, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`COMBO ×${engine.combo}`, 10, 18);
-    }
-    if (engine.stats.bankShot > 0 && engine.drones.some((drone) => drone.bankT > 0)) {
-      ctx.fillStyle = '#fbbf24';
-      ctx.font = '800 14px ui-monospace, SFMono-Regular, Menlo, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText('REBOUND', W - 10, 18);
-    }
-    if (engine.hint) {
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.82)';
-      ctx.font = '700 16px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('TAP A ROCK — HAULERS CASH IN AT REFINERY', W / 2, 28);
-    }
     if (engine.flash > 0) {
-      ctx.fillStyle = `rgba(251, 191, 36, ${0.18 * (engine.flash / 0.25)})`;
+      ctx.fillStyle = `rgba(255, 159, 26, ${0.16 * (engine.flash / 0.25)})`;
       ctx.fillRect(0, 0, W, H);
     }
+    this._drawScan(ctx, W, H, reduced);
     this._drawVignette(ctx, W, H);
     ctx.restore();
     this._drawClaimWalls(ctx, W, H);
@@ -99,20 +83,42 @@ export class Renderer {
       const r = cloud.r * Math.max(width, height);
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, cloud.tint);
-      g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      g.addColorStop(1, 'rgba(8, 8, 8, 0)');
       return { x, y, r, fill: g };
     });
     const vignette = ctx.createRadialGradient(
       width / 2,
       height / 2,
-      Math.min(width, height) * 0.35,
+      Math.min(width, height) * 0.32,
       width / 2,
       height / 2,
-      Math.max(width, height) * 0.72
+      Math.max(width, height) * 0.74
     );
-    vignette.addColorStop(0, 'rgba(15, 23, 42, 0)');
-    vignette.addColorStop(1, 'rgba(2, 6, 23, 0.42)');
+    vignette.addColorStop(0, 'rgba(5, 5, 5, 0)');
+    vignette.addColorStop(0.7, 'rgba(5, 5, 5, 0.18)');
+    vignette.addColorStop(1, 'rgba(5, 5, 5, 0.62)');
     this._cache.vignette = vignette;
+  }
+
+  _drawFloor(ctx, width, height) {
+    const t = this.engine.elapsed;
+    ctx.fillStyle = '#080808';
+    ctx.fillRect(-8, -8, width + 16, height + 16);
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = pattern(ctx, Atlas.diamond);
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = pattern(ctx, Atlas.iso);
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = pattern(ctx, Atlas.grain);
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = 0.12;
+    ctx.translate(Math.sin(t * 0.13) * 18, Math.cos(t * 0.09) * 12);
+    ctx.fillStyle = pattern(ctx, Atlas.wave);
+    ctx.fillRect(-24, -24, width + 48, height + 48);
+    ctx.restore();
   }
 
   _drawVoid(ctx, width, height, reduced) {
@@ -122,25 +128,43 @@ export class Renderer {
         continue;
       }
       const twinkle = reduced ? 0.55 : 0.4 + 0.35 * Math.sin(t * 1.1 + star.p);
-      ctx.fillStyle = `rgba(148, 163, 184, ${star.a * twinkle})`;
+      ctx.fillStyle = `rgba(138, 134, 120, ${star.a * twinkle})`;
       ctx.fillRect(star.x * width, star.y * height, 1.2, 1.2);
     }
   }
 
   _drawClaimWalls(ctx, width, height) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(8, 18, 32, 0.85)';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(-2, -2, width + 4, height + 4);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.strokeStyle = 'rgba(5, 5, 5, 0.92)';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(-4, -4, width + 8, height + 8);
+    ctx.strokeStyle = 'rgba(214, 255, 58, 0.22)';
     ctx.lineWidth = 5;
     ctx.strokeRect(0, 0, width, height);
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(232, 228, 216, 0.4)';
+    ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
-    const b = Math.min(22, width * 0.06);
-    ctx.strokeStyle = '#5eead4';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(214, 255, 58, 0.28)';
+    ctx.lineWidth = 1;
+    const tick = 6;
+    const step = 40;
+    ctx.beginPath();
+    for (let x = step; x < width; x += step) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, tick);
+      ctx.moveTo(x, height);
+      ctx.lineTo(x, height - tick);
+    }
+    for (let y = step; y < height; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(tick, y);
+      ctx.moveTo(width, y);
+      ctx.lineTo(width - tick, y);
+    }
+    ctx.stroke();
+    const b = Math.min(22, width * 0.055);
+    ctx.strokeStyle = '#d6ff3a';
+    ctx.lineWidth = 2.4;
     ctx.lineCap = 'square';
     const corners = [
       [0, 0, 1, 1],
@@ -154,6 +178,8 @@ export class Renderer {
       ctx.lineTo(x, y);
       ctx.lineTo(x, y + sy * b);
       ctx.stroke();
+      ctx.fillStyle = '#d6ff3a';
+      ctx.fillRect(x + sx * 3 - 1.5, y + sy * 3 - 1.5, 3, 3);
     }
     ctx.restore();
   }
@@ -163,7 +189,7 @@ export class Renderer {
     for (const star of this.engine.stars) {
       const twinkle = reduced ? 1 : 0.55 + 0.45 * Math.sin(t * (star.layer ? 1.4 : 2.1) + star.p);
       const drift = reduced || !star.layer ? 0 : Math.sin(t * 0.05 + star.p) * 6;
-      ctx.fillStyle = `rgba(186, 230, 253, ${star.a * twinkle})`;
+      ctx.fillStyle = `rgba(232, 228, 216, ${star.a * twinkle * 0.7})`;
       ctx.fillRect(star.x * width + drift, star.y * height, star.r + star.layer, star.r + star.layer);
     }
   }
@@ -185,27 +211,27 @@ export class Renderer {
     }
   }
 
-  _drawRail(ctx, width, height) {
-    const x = width / 2;
-    const y = height - 8;
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
-    ctx.beginPath();
-    ctx.moveTo(x - 28, y);
-    ctx.lineTo(x, y - 18);
-    ctx.lineTo(x + 28, y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
-    ctx.fillRect(x - 22, y - 3, 44, 3);
-  }
-
   _drawVignette(ctx, width, height) {
     this._ensureCache(ctx, width, height);
     ctx.fillStyle = this._cache.vignette;
     ctx.fillRect(0, 0, width, height);
+  }
+
+  _drawScan(ctx, width, height, reduced) {
+    ctx.fillStyle = 'rgba(214, 255, 58, 0.018)';
+    for (let y = 0; y < height; y += 3) {
+      ctx.fillRect(0, y, width, 1);
+    }
+    if (reduced) {
+      return;
+    }
+    const y = ((this.engine.elapsed * 46) % (height + 36)) - 18;
+    const g = ctx.createLinearGradient(0, y - 10, 0, y + 10);
+    g.addColorStop(0, 'rgba(214, 255, 58, 0)');
+    g.addColorStop(0.5, 'rgba(214, 255, 58, 0.07)');
+    g.addColorStop(1, 'rgba(214, 255, 58, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y - 10, width, 20);
   }
 
   _drawSectorTint(ctx, width, height) {
@@ -218,107 +244,177 @@ export class Renderer {
   }
 
   _drawGrid(ctx, width, height) {
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.14)';
     ctx.lineWidth = 1;
-    for (let x = 0; x <= width; x += 40) {
-      ctx.beginPath();
+    ctx.strokeStyle = 'rgba(214, 255, 58, 0.045)';
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 20) {
       ctx.moveTo(x, 0);
       ctx.lineTo(x, height);
-      ctx.stroke();
     }
-    for (let y = 0; y <= height; y += 40) {
-      ctx.beginPath();
+    for (let y = 0; y <= height; y += 20) {
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
-      ctx.stroke();
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(214, 255, 58, 0.1)';
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 80) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+    }
+    for (let y = 0; y <= height; y += 80) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(214, 255, 58, 0.28)';
+    for (let y = 0; y <= height; y += 40) {
       for (let x = 0; x <= width; x += 40) {
-        ctx.fillRect(x - 0.5, y - 0.5, 1.6, 1.6);
+        ctx.fillRect(x - 0.5, y - 3, 1, 6);
+        ctx.fillRect(x - 3, y - 0.5, 6, 1);
       }
     }
+  }
+
+  _drawApproach(ctx, width, height) {
+    const depot = this.engine.depot();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(214, 255, 58, 0.18)';
+    ctx.setLineDash([4, 7]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(depot.x, 8);
+    ctx.lineTo(depot.x, depot.y - depot.h * 0.5 - 18);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const chev = Atlas.chevron;
+    for (let y = 36; y < depot.y - 28; y += 28) {
+      ctx.globalAlpha = 0.28 + 0.12 * Math.sin(this.engine.elapsed * 2.2 + y * 0.04);
+      ctx.drawImage(chev, depot.x - 24, y - 12, 48, 24);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   _drawDepot(ctx) {
     const engine = this.engine;
     const depot = engine.depot();
     const pulse = engine.depotPulse > 0 ? engine.depotPulse / 0.45 : 0;
-    ctx.fillStyle = `rgba(56, 189, 248, ${0.12 + pulse * 0.28})`;
+    const x = depot.x - depot.w / 2;
+    const y = depot.y - depot.h / 2;
+    const zone = engine.stats.depotRadius || 28;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 159, 26, ${0.12 + pulse * 0.35})`;
+    ctx.setLineDash([3, 5]);
     ctx.beginPath();
-    ctx.arc(depot.x, depot.y, depot.r + pulse * 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-    ctx.setLineDash([4, 6]);
-    ctx.beginPath();
-    ctx.moveTo(depot.x, 12);
-    ctx.lineTo(depot.x, depot.y - depot.h);
+    ctx.arc(depot.x, depot.y, zone, Math.PI, 0);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#0b1a38';
-    ctx.fillRect(depot.x - depot.w / 2, depot.y - depot.h / 2, depot.w, depot.h);
-    ctx.strokeStyle = pulse > 0 ? '#fbbf24' : '#38bdf8';
-    ctx.lineWidth = 2 + pulse * 1.6;
-    ctx.strokeRect(depot.x - depot.w / 2, depot.y - depot.h / 2, depot.w, depot.h);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(depot.x - depot.w / 2 + 8, depot.y - 3, depot.w - 16, 5);
-    ctx.fillStyle = '#e0f2fe';
+
+    ctx.fillStyle = `rgba(214, 255, 58, ${0.05 + pulse * 0.2})`;
+    ctx.fillRect(x - 14, y - 14, depot.w + 28, depot.h + 28);
+
+    ctx.fillStyle = pattern(ctx, Atlas.hazard);
+    ctx.fillRect(x - 4, y - 7, depot.w + 8, 6);
+
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(x, y, depot.w, depot.h);
+    ctx.fillStyle = pattern(ctx, Atlas.carbon);
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(x + 2, y + 2, depot.w - 4, depot.h - 4);
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = pulse > 0 ? '#ff9f1a' : '#d6ff3a';
+    ctx.lineWidth = 1.8 + pulse * 1.6;
+    ctx.strokeRect(x, y, depot.w, depot.h);
+
+    ctx.fillStyle = '#ff9f1a';
+    ctx.fillRect(x + 8, y + depot.h - 5, depot.w - 16, 3);
+    ctx.fillStyle = pulse > 0 ? '#ff9f1a' : '#d6ff3a';
+    ctx.fillRect(x + 6, y + 4, 5, 5);
+    ctx.fillRect(x + depot.w - 11, y + 4, 5, 5);
+
+    if (pulse > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      stampGlow(ctx, Atlas.payGlow, depot.x, depot.y, 90 + pulse * 40, 70);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    ctx.fillStyle = '#e8e4d8';
     ctx.font = '800 11px ui-monospace, SFMono-Regular, Menlo, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('REFINERY', depot.x, depot.y - depot.h / 2 - 6);
-    const used = engine.collectors.reduce((n, c) => n + c.used, 0);
-    const cap = engine.collectors.reduce((n, c) => n + c.capacity, 0);
-    const loose = engine.particles.filter((p) => !p.collected).length;
-    ctx.fillStyle = used >= cap && cap > 0 ? '#fbbf24' : '#7dd3fc';
-    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
-    ctx.fillText(`HAUL ${used}/${cap}` + (loose ? ` · ${loose} loose` : ''), depot.x, depot.y + depot.h / 2 + 12);
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
-    ctx.beginPath();
-    ctx.moveTo(depot.x - 10, depot.y - depot.h / 2 + 4);
-    ctx.lineTo(depot.x, depot.y - depot.h / 2 - 4);
-    ctx.lineTo(depot.x + 10, depot.y - depot.h / 2 + 4);
-    ctx.fill();
+    ctx.textBaseline = 'middle';
+    ctx.fillText('PAD', depot.x, depot.y - 1);
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
   }
 
   _drawBolts(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const bolt of this.engine.bolts) {
       const nx = Math.cos(bolt.angle);
       const ny = Math.sin(bolt.angle);
-      const len = 26;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
-      ctx.lineWidth = 5;
+      const px = -ny;
+      const py = nx;
+      const len = 30;
+      const tail = 6;
+      const x0 = bolt.x - nx * len;
+      const y0 = bolt.y - ny * len;
+      const crit = Boolean(bolt.payload?.crit);
+      const glow = crit ? Atlas.glow : Atlas.hotGlow;
+      stampGlow(ctx, glow, bolt.x, bolt.y, 46, 32);
+      stampGlow(ctx, glow, (bolt.x + x0) / 2, (bolt.y + y0) / 2, 30, 20);
+      ctx.strokeStyle = crit ? 'rgba(180, 255, 90, 0.28)' : 'rgba(255, 110, 50, 0.28)';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(bolt.x - nx * len, bolt.y - ny * len);
-      ctx.lineTo(bolt.x, bolt.y);
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(bolt.x + nx * 4, bolt.y + ny * 4);
       ctx.stroke();
-      ctx.strokeStyle = bolt.payload?.crit ? '#fecaca' : '#ef4444';
-      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.moveTo(bolt.x - nx * len, bolt.y - ny * len);
-      ctx.lineTo(bolt.x, bolt.y);
-      ctx.stroke();
+      ctx.moveTo(bolt.x + nx * 3, bolt.y + ny * 3);
+      ctx.lineTo(bolt.x + px * 2.4, bolt.y + py * 2.4);
+      ctx.lineTo(x0 + px * tail, y0 + py * tail);
+      ctx.lineTo(x0 - px * tail, y0 - py * tail);
+      ctx.lineTo(bolt.x - px * 2.4, bolt.y - py * 2.4);
+      ctx.closePath();
+      ctx.fillStyle = crit ? 'rgba(214, 255, 58, 0.35)' : 'rgba(255, 80, 48, 0.38)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bolt.x + nx * 2.2, bolt.y + ny * 2.2);
+      ctx.lineTo(x0 + px * 0.8, y0 + py * 0.8);
+      ctx.lineTo(x0 - px * 0.8, y0 - py * 0.8);
+      ctx.closePath();
+      ctx.fillStyle = crit ? '#f5ffc8' : '#fff4e8';
+      ctx.fill();
     }
+    ctx.restore();
   }
 
   _drawSparks(ctx) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const spark of this.engine.sparks) {
       const t = 1 - spark.age / spark.life;
-      ctx.beginPath();
-      ctx.fillStyle = spark.color;
+      const s = Math.max(1.2, spark.r * 2.4 * t);
+      stampGlow(ctx, spark.color === '#ff9f1a' ? Atlas.payGlow : Atlas.glow, spark.x, spark.y, s * 6, s * 6);
       ctx.globalAlpha = Math.max(0, t);
-      ctx.arc(spark.x, spark.y, spark.r * t, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = spark.color;
+      ctx.fillRect(spark.x - s * 0.35, spark.y - s * 0.35, s * 0.7, s * 0.7);
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   _drawRipples(ctx) {
     for (const ripple of this.engine.ripples) {
       const t = ripple.age / ripple.life;
-      ctx.beginPath();
-      ctx.strokeStyle = `rgba(56, 189, 248, ${0.7 * (1 - t)})`;
-      ctx.lineWidth = 2;
-      ctx.arc(ripple.x, ripple.y, 8 + t * 26, 0, Math.PI * 2);
-      ctx.stroke();
+      const s = 6 + t * 26;
+      ctx.strokeStyle = `rgba(214, 255, 58, ${0.55 * (1 - t)})`;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(ripple.x - s, ripple.y - s, s * 2, s * 2);
+      ctx.strokeStyle = `rgba(214, 255, 58, ${0.2 * (1 - t)})`;
+      ctx.strokeRect(ripple.x - s - 3, ripple.y - s - 3, s * 2 + 6, s * 2 + 6);
     }
   }
 

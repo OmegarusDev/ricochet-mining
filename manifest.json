@@ -8,8 +8,8 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "prefer_related_applications": false,
-  "background_color": "#070d18",
-  "theme_color": "#070d18",
+  "background_color": "#050505",
+  "theme_color": "#050505",
   "lang": "en",
   "categories": ["games", "entertainment"],
   "icons": [

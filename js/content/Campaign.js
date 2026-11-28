@@ -1,35 +1,35 @@
 export const TUTORIAL_STEPS = [
   {
     id: 'welcome',
-    title: 'Ricochet Mining Co.',
-    body: 'Welcome to Ricochet Mining Co! Break rocks, haul the shiny shards to the REFINERY pad, and spend the money on upgrades. Jobs on the top bar pay you extra.',
+    title: 'Mine',
+    body: 'Tap rocks. Haul shards to PAD. Buy upgrades.',
     next: true
   },
   {
     id: 'jobs',
-    title: 'Open Jobs',
-    body: 'Open Jobs on the top bar. A board drops down. That is where extra cash comes from.',
+    title: 'Jobs',
+    body: 'Jobs pay extra. Open the board on the left.',
     next: false
   },
   {
     id: 'good',
-    title: 'Good.',
-    body: 'Finish a job, then tap Claim pay. Your first job is already on the board.',
+    title: 'Pay',
+    body: 'Finish a job, then tap the cash.',
     next: true
   }
 ];
 
 export const TUTORIAL_DONE = {
   id: 'done',
-  title: 'Congratulations',
-  body: 'You know the loop. Break rocks, haul shards, buy upgrades. You can see these tips again any time (without the job payouts) by pressing Replay tips in Settings.',
+  title: 'Loop',
+  body: 'Break, haul, buy. Replay tips in Settings.',
   next: true
 };
 
 export const TUTORIAL_JOBS = [
   {
     id: 'tut_laser',
-    verb: 'Test your laser',
+    verb: 'Fire laser',
     stat: 'taps',
     amounts: [1],
     reward: () => 8,
@@ -37,7 +37,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_break',
-    verb: 'Destroy an asteroid',
+    verb: 'Break rock',
     stat: 'asteroidsBroken',
     amounts: [1],
     reward: () => 12,
@@ -45,7 +45,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_dump',
-    verb: 'Unload at the refinery',
+    verb: 'Dump',
     stat: 'deposits',
     amounts: [1],
     reward: () => 14,
@@ -53,7 +53,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_view',
-    verb: 'Look around',
+    verb: 'Pan field',
     stat: 'viewLessons',
     amounts: [3],
     reward: () => 10,
@@ -61,7 +61,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_upgrade',
-    verb: 'Buy an upgrade',
+    verb: 'Buy upgrade',
     stat: 'upgradesBought',
     amounts: [1],
     reward: () => 10,
@@ -69,7 +69,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_license',
-    verb: 'Buy a drone license',
+    verb: 'Buy license',
     stat: 'drillLicenses',
     amounts: [1],
     reward: () => 16,
@@ -77,7 +77,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_launch',
-    verb: 'Launch a drill',
+    verb: 'Launch drill',
     stat: 'launches',
     amounts: [1],
     reward: () => 12,
@@ -85,7 +85,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_wall',
-    verb: 'Bounce a wall',
+    verb: 'Wall bounce',
     stat: 'wallBounces',
     amounts: [1],
     reward: () => 10,
@@ -94,7 +94,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_mine5',
-    verb: 'Mine asteroids',
+    verb: 'Break rocks',
     stat: 'asteroidsBroken',
     amounts: [5],
     reward: () => 20,
@@ -103,7 +103,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_license2',
-    verb: 'Buy a second drone license',
+    verb: '2nd license',
     stat: 'drillLicenses',
     amounts: [2],
     reward: () => 18,
@@ -111,7 +111,7 @@ export const TUTORIAL_JOBS = [
   },
   {
     id: 'tut_pair',
-    verb: 'Fly two drills',
+    verb: 'Two drills',
     stat: 'maxLiveDrones',
     amounts: [2],
     reward: () => 22,
@@ -129,14 +129,14 @@ export const JOB_DEFS = [
   },
   {
     id: 'breaks',
-    verb: 'Crack rocks',
+    verb: 'Break rocks',
     stat: 'asteroidsBroken',
     amounts: [3, 8, 18, 36, 70],
     reward: (n, sector) => 10 + n * 2.4 * sector
   },
   {
     id: 'deposits',
-    verb: 'Unload at the refinery',
+    verb: 'Dump',
     stat: 'deposits',
     amounts: [4, 10, 22, 45, 80],
     reward: (n, sector) => 8 + n * 1.8 * sector
@@ -150,21 +150,21 @@ export const JOB_DEFS = [
   },
   {
     id: 'earn',
-    verb: 'Earn cash',
+    verb: 'Earn',
     stat: 'lifetimeCredits',
     amounts: [25, 80, 220, 700, 2200],
     reward: (n, sector) => 8 + n * 0.22 * Math.sqrt(sector)
   },
   {
     id: 'combo',
-    verb: 'Hit a combo',
+    verb: 'Combo',
     stat: 'maxCombo',
     amounts: [4, 6, 9, 12, 16],
     reward: (n, sector) => 12 + n * 3.5 * sector
   },
   {
     id: 'crits',
-    verb: 'Land lucky hits',
+    verb: 'Lucky hits',
     stat: 'crits',
     amounts: [2, 6, 14, 28, 50],
     reward: (n, sector) => 15 + n * 2.2 * sector
@@ -178,14 +178,14 @@ export const JOB_DEFS = [
   },
   {
     id: 'walls',
-    verb: 'Bounce a wall',
+    verb: 'Wall bounce',
     stat: 'wallBounces',
     amounts: [4, 12, 28, 60, 110],
     reward: (n, sector) => 12 + n * 1.6 * sector
   },
   {
     id: 'banks',
-    verb: 'Land rebounds',
+    verb: 'Rebounds',
     stat: 'bankHits',
     amounts: [2, 6, 16, 36, 70],
     reward: (n, sector) => 18 + n * 2.8 * sector
@@ -423,6 +423,7 @@ export function rollEvent(state) {
     name: def.name,
     blurb: def.blurb,
     color: def.color,
-    ttl: def.duration
+    ttl: def.duration,
+    duration: def.duration
   };
 }

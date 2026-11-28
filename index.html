@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=overlays-content" />
-  <meta name="theme-color" content="#070d18" />
+  <meta name="theme-color" content="#050505" />
   <meta name="color-scheme" content="dark" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,87 +15,134 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/style.css?v=63" />
+  <link rel="stylesheet" href="./css/style.css?v=77" />
   <style>
     html, body, #app, #canvas-wrap, #playfield, #game-canvas {
-      background: #070d18;
-      color: #f8fafc;
+      background: #050505;
+      color: #e8e4d8;
     }
   </style>
 </head>
 <body>
+  <svg class="hmi-defs" aria-hidden="true" width="0" height="0">
+    <filter id="hmi-grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch" result="n" />
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.07 0" />
+    </filter>
+    <filter id="hmi-phosphor">
+      <feGaussianBlur stdDeviation="0.6" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </svg>
   <div id="app">
     <header id="hud">
-      <button id="btn-jobs" type="button" aria-label="Jobs" aria-expanded="false" aria-controls="jobs-blind">
-        Jobs <span id="job-pip">0</span>
-      </button>
-      <span id="sector-badge">S1 Alpha</span>
-      <div class="hud-money" title="Cash and income per second">
-        <div class="hud-cash">$<span id="stat-credits">0</span></div>
-        <div class="hud-rate">$<span id="stat-rate">0.0</span>/s · <span id="stat-cargo">0/2</span></div>
-      </div>
-      <button id="btn-speed" type="button" aria-pressed="false" title="Toggle 2x speed">1x</button>
-      <button id="btn-settings" type="button" aria-label="Settings" title="Settings">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.5.42l-.36 2.54c-.59.22-1.14.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.8 8.84a.5.5 0 0 0 .12.64L4.95 11.06c-.04.31-.06.63-.06.94s.02.63.06.94L2.92 14.52a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.6.22l2.39-.96c.49.41 1.04.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.8c.24 0 .45-.18.5-.42l.36-2.54c.59-.22 1.14-.53 1.63-.94l2.39.96c.23.1.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
-        </svg>
-      </button>
-    </header>
-
-    <div id="jobs-blind" data-open="0" aria-hidden="true">
-      <button type="button" id="jobs-scrim" tabindex="-1" aria-label="Close jobs"></button>
-      <section id="jobs-panel" role="dialog" aria-labelledby="jobs-title" aria-modal="true">
-        <div class="jobs-head">
-          <h2 id="jobs-title">Job board</h2>
-          <button type="button" id="jobs-close" class="ghost">Close</button>
+      <div class="mast">
+        <span class="live-pip" aria-hidden="true"></span>
+        <span id="sector-badge">S1 Alpha</span>
+        <span id="stat-clock" class="mast-clock">0:00</span>
+        <div class="mast-warp" title="Progress to next sector">
+          <span class="mast-warp-lab" id="warp-lab"></span>
+          <span class="mast-warp-track"><i id="warp-fill"></i></span>
         </div>
-        <div id="jobs-board"></div>
-        <button type="button" id="jobs-handle" aria-label="Retract job board">
-          <span class="jobs-slat" aria-hidden="true"></span>
+        <button id="btn-speed" type="button" aria-pressed="false" title="Toggle 2x speed">1x</button>
+        <button id="btn-settings" type="button" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M9 1h6v2.2l2.4.7 1.7-1.7 4.2 4.2-1.7 1.7.7 2.4H24v6h-2.2l-.7 2.4 1.7 1.7-4.2 4.2-1.7-1.7-2.4.7V23H9v-2.2l-2.4-.7-1.7 1.7L.7 17.6l1.7-1.7-.7-2.4H0v-6h2.2l.7-2.4L1.2 5.4 5.4 1.2 7.1 2.9 9.5 2.2V1zm3 6.5A4.5 4.5 0 1 0 12 16a4.5 4.5 0 0 0 0-8.5zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>
+          </svg>
         </button>
-      </section>
-    </div>
+      </div>
+      <div class="hud-money" title="Cash and income per second">
+        <button id="btn-jobs" type="button" aria-label="Jobs" title="Jobs" aria-expanded="false" aria-controls="jobs-blind">
+          Jobs <span id="job-pip">0/0</span>
+        </button>
+        <div class="hud-cash">$<span id="stat-credits">0</span></div>
+        <svg id="rate-spark" class="hud-spark" viewBox="0 0 72 20" width="72" height="20" aria-hidden="true">
+          <polyline id="rate-spark-line" points="0,18 72,18" fill="none" stroke="currentColor" stroke-width="1.4" />
+        </svg>
+        <div class="hud-aux">
+          <div class="hud-rate">$<span id="stat-rate">0.0</span>/s</div>
+          <div class="hud-hold"><span id="stat-cargo">0/2</span></div>
+        </div>
+      </div>
+    </header>
 
     <div id="canvas-wrap">
       <div id="playfield">
         <canvas id="game-canvas" width="400" height="400"></canvas>
+        <div class="fiducials" aria-hidden="true">
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <div class="crt" aria-hidden="true"></div>
+        <div id="field-hud" aria-hidden="true">
+          <div class="fh-top">
+            <div class="fh-cluster">
+              <strong id="stat-rocks" title="Rocks">1/1</strong>
+              <strong id="stat-fleet" title="Drills">—</strong>
+            </div>
+            <strong id="stat-loose" title="Loose shards">0</strong>
+          </div>
+        </div>
         <div id="event-banner" class="hidden"></div>
         <div id="toast-stack"></div>
-        <div id="tap-meter"><span id="tap-meter-fill"></span></div>
+        <div id="tap-meter">
+          <span id="combo-chip" hidden>×<span id="stat-combo">0</span></span>
+          <div class="laser-tracks">
+            <span class="laser-track"><i id="tap-meter-fill"></i></span>
+            <span class="laser-track wind" id="wind-track" hidden><i id="wind-fill"></i></span>
+          </div>
+          <span id="laser-state">RDY</span>
+        </div>
+      </div>
+      <div id="jobs-blind" data-open="0" aria-hidden="true">
+        <button type="button" id="jobs-scrim" tabindex="-1" aria-label="Close jobs"></button>
+        <section id="jobs-panel" role="dialog" aria-labelledby="jobs-title" aria-modal="true">
+          <div class="jobs-head">
+            <h2 id="jobs-title">Jobs</h2>
+            <button type="button" id="jobs-close" class="ghost" aria-label="Close">×</button>
+          </div>
+          <div id="jobs-board"></div>
+          <button type="button" id="jobs-handle" aria-label="Close jobs">
+            <span class="jobs-slat" aria-hidden="true"></span>
+          </button>
+        </section>
       </div>
       <div id="coach-mark" class="hidden">
         <strong id="coach-title"></strong>
         <p id="coach-body"></p>
         <div id="coach-actions">
-          <button id="coach-skip" type="button">Skip tutorial</button>
-          <button id="coach-next" type="button">Next</button>
+          <button id="coach-skip" type="button">Skip</button>
+          <button id="coach-next" type="button">OK</button>
         </div>
       </div>
     </div>
 
     <section id="shop" data-open="0">
       <div id="sheet-peek">
-        <button id="btn-deploy" type="button">
-          <span class="peek-hint" id="deploy-hint">buy drill</span>
+        <button id="btn-deploy" type="button" aria-label="Launch">
+          <span id="deploy-hint">Launch</span>
           <span id="deploy-label">0/1 · $10</span>
+          <span class="peek-track" aria-hidden="true"><i id="deploy-fill"></i></span>
         </button>
         <button id="btn-next-buy" type="button" data-buy="">
-          <span class="peek-hint">buy cheapest:</span>
           <span id="next-buy-label">Buy</span>
+          <span class="peek-track" aria-hidden="true"><i id="buy-fill"></i></span>
         </button>
-        <button id="sheet-handle" type="button" aria-expanded="false" aria-controls="sheet-drawer" title="Open all upgrades">
+        <button id="sheet-handle" type="button" aria-expanded="false" aria-controls="sheet-drawer" aria-label="Shop" title="Shop">
           <span class="handle-bar" aria-hidden="true"></span>
+          <span id="sheet-label">Shop</span>
           <span class="handle-chevron" aria-hidden="true"></span>
-          <span id="sheet-label">Upgrades</span>
         </button>
       </div>
       <div id="sheet-drawer">
       <nav id="tabs" aria-label="Shop">
-        <button type="button" class="tab active" data-tab="tap">Laser</button>
-        <button type="button" class="tab hidden" data-tab="fleet">Drills</button>
-        <button type="button" class="tab hidden" data-tab="haul">Haul</button>
-        <button type="button" class="tab hidden" data-tab="scan">Survey</button>
-        <button type="button" class="tab hidden" data-tab="sector">Claim</button>
+        <button type="button" class="tab active" data-tab="tap">Laser<span class="tab-pip" hidden></span></button>
+        <button type="button" class="tab hidden" data-tab="fleet">Drills<span class="tab-pip" hidden></span></button>
+        <button type="button" class="tab hidden" data-tab="haul">Haul<span class="tab-pip" hidden></span></button>
+        <button type="button" class="tab hidden" data-tab="scan">Survey<span class="tab-pip" hidden></span></button>
+        <button type="button" class="tab hidden" data-tab="sector">Claim<span class="tab-pip" hidden></span></button>
       </nav>
       <div id="sheet-body">
         <div id="tab-tap" class="tab-page active"></div>
@@ -112,116 +159,109 @@
     <div class="modal-body settings-sheet">
       <div class="settings-head">
         <h2 id="settings-title">Settings</h2>
-        <button id="settings-close" type="button" class="ghost">Close</button>
+        <button id="settings-close" type="button" class="ghost" aria-label="Close">×</button>
       </div>
       <div class="settings-card">
-        <label for="sfx-volume">SFX Volume</label>
+        <label for="sfx-volume">SFX</label>
         <div class="settings-row">
           <input id="sfx-volume" type="range" min="0" max="1" step="0.01" value="0.7" />
           <span id="sfx-volume-value">70%</span>
         </div>
       </div>
       <div class="settings-card">
-        <label for="game-speed">Game speed</label>
+        <label for="game-speed">Speed</label>
         <select id="game-speed">
-          <option value="0.5">0.5x</option>
-          <option value="1" selected>1x</option>
-          <option value="2">2x</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
         </select>
       </div>
       <div class="settings-card">
-        <label class="check-row"><input id="set-haptics" type="checkbox" checked /> Haptic taps</label>
-        <label class="check-row"><input id="set-numbers" type="checkbox" checked /> Damage numbers</label>
-        <label class="check-row"><input id="set-motion" type="checkbox" /> Reduced motion</label>
+        <label class="check-row"><input id="set-haptics" type="checkbox" checked /> Haptics</label>
+        <label class="check-row"><input id="set-numbers" type="checkbox" checked /> Hit numbers</label>
+        <label class="check-row"><input id="set-motion" type="checkbox" /> Less motion</label>
         <button id="btn-replay-tips" type="button" class="ghost">Replay tips</button>
       </div>
       <div class="settings-card">
-        <h3>Install / save</h3>
-        <p class="settings-copy">Install from the live Pages site in Chrome (Android WebAPK) or Safari (Add to Home Screen). The installed app launches fullscreen.</p>
         <div class="modal-actions">
-          <button id="btn-install" type="button">How to install</button>
-          <button id="btn-export" type="button">Export save</button>
-          <button id="btn-import" type="button">Import save</button>
+          <button id="btn-install" type="button">Install</button>
+          <button id="btn-export" type="button">Export</button>
+          <button id="btn-import" type="button">Import</button>
         </div>
-        <p class="settings-copy">Ricochet Mining Co.</p>
       </div>
       <div class="settings-card">
-        <h3>Company rank</h3>
         <p id="stat-rank" class="settings-copy">Rookie Claim</p>
-        <p id="stat-ledger" class="settings-copy"></p>
+        <div id="stat-ledger" class="tele-grid"></div>
       </div>
       <div class="settings-card">
-        <h3>Commendations</h3>
+        <h3>Milestones</h3>
         <ul id="stat-milestones" class="mile-list"></ul>
       </div>
       <div class="settings-card danger">
-        <h3>Danger zone</h3>
-        <p class="settings-copy">Wipe your save. Two confirms, then press and hold.</p>
-        <button id="btn-danger" type="button">Open danger zone</button>
+        <button id="btn-danger" type="button">Wipe save</button>
       </div>
     </div>
   </div>
 
   <div id="install-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-help-title" hidden inert>
     <div class="modal-body">
-      <h2 id="install-help-title">Install Ricochet</h2>
-      <p><strong>Android Chrome:</strong> open the live Pages site, then the browser menu → <em>Install app</em> / Add to Home screen. That builds a WebAPK and launches fullscreen (no status bar).</p>
-      <p><strong>iPhone / iPad:</strong> Safari → Share → Add to Home Screen.</p>
-      <p><strong>Desktop Chrome:</strong> install icon in the address bar, or menu → Install app. Desktop stays windowed unless you use the browser fullscreen control.</p>
-      <p>Install from <em>omegarusdev.github.io/ricochet-mining</em>, not from this README. Remove an old home-screen icon before reinstalling if the clock still shows.</p>
-      <button id="install-help-close" type="button">Got it</button>
+      <h2 id="install-help-title">Install</h2>
+      <p><strong>Android:</strong> Chrome menu → Install app.</p>
+      <p><strong>iPhone:</strong> Safari → Share → Add to Home Screen.</p>
+      <p><strong>Desktop:</strong> Chrome address-bar install icon.</p>
+      <p>Use the live Pages site, not a local copy.</p>
+      <button id="install-help-close" type="button">OK</button>
     </div>
   </div>
 
   <div id="offline-modal" class="modal hidden" role="dialog" aria-modal="true" hidden inert>
     <div class="modal-body">
-      <h2>Night shift report</h2>
+      <h2>While away</h2>
       <p id="offline-summary"></p>
-      <button id="offline-dismiss" type="button">Continue mining</button>
+      <button id="offline-dismiss" type="button">Resume</button>
     </div>
   </div>
 
   <div id="danger-modal" class="modal hidden" role="dialog" aria-modal="true" hidden inert>
     <div class="modal-body">
-      <h2>Danger zone</h2>
-      <p>This erases drills, haulers, upgrades, sectors, jobs, and lifetime stats. There is no recovery.</p>
+      <h2>Wipe save</h2>
+      <p>Erases everything. No undo.</p>
       <div class="modal-actions">
         <button id="danger-cancel" type="button" class="ghost">Back</button>
-        <button id="danger-continue" type="button">I understand</button>
+        <button id="danger-continue" type="button">Continue</button>
       </div>
     </div>
   </div>
 
   <div id="reset-modal" class="modal hidden" role="dialog" aria-modal="true" hidden inert>
     <div class="modal-body">
-      <h2>Factory reset</h2>
-      <p>Hold the scuttle button to confirm total data destruction.</p>
-      <button id="btn-hold-reset" type="button">Hold to scuttle company</button>
+      <h2>Confirm wipe</h2>
+      <button id="btn-hold-reset" type="button">Hold to wipe</button>
       <div id="hold-track"><span id="hold-fill"></span></div>
-      <button id="reset-cancel" type="button" class="ghost">Abort</button>
+      <button id="reset-cancel" type="button" class="ghost">Cancel</button>
     </div>
   </div>
 
   <div id="expand-modal" class="modal hidden" role="dialog" aria-modal="true" hidden inert>
     <div class="modal-body">
-      <h2 id="expand-title">Expand sector</h2>
+      <h2 id="expand-title">Warp</h2>
       <p id="expand-copy"></p>
       <div class="modal-actions">
         <button id="expand-cancel" type="button" class="ghost">Stay</button>
-        <button id="expand-confirm" type="button">Expand</button>
+        <button id="expand-confirm" type="button">Warp</button>
       </div>
     </div>
   </div>
 
   <div id="save-modal" class="modal hidden" role="dialog" aria-modal="true" hidden inert>
     <div class="modal-body">
-      <h2>Save transfer</h2>
-      <p>Paste a backup to import, or copy the blob below.</p>
+      <h2>Save</h2>
+      <p>Paste a backup, or copy yours.</p>
       <textarea id="save-area" rows="7" spellcheck="false"></textarea>
       <div class="modal-actions">
         <button id="save-cancel" type="button" class="ghost">Close</button>
         <button id="save-copy" type="button">Copy</button>
-        <button id="save-apply" type="button">Import &amp; reload</button>
+        <button id="save-apply" type="button">Import</button>
       </div>
     </div>
   </div>
@@ -231,11 +271,11 @@
       if (document.getElementById('boot-error')) return;
       var box = document.createElement('pre');
       box.id = 'boot-error';
-      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#1e293b;color:#f8fafc;padding:12px;border:1px solid #ef4444;border-radius:8px;white-space:pre-wrap;';
+      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#111;color:#e8e4d8;padding:12px;border:1px solid #ff3b30;white-space:pre-wrap;';
       box.textContent = 'Load error: ' + (event.message || 'unknown');
       document.body.appendChild(box);
     });
   </script>
-  <script type="module" src="./js/main.js?v=63"></script>
+  <script type="module" src="./js/main.js?v=77"></script>
 </body>
 </html>

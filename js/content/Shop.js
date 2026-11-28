@@ -25,6 +25,16 @@ function u(def) {
   };
 }
 
+function pct(n, digits = 0) {
+  return `${(Number(n) * 100).toFixed(digits)}%`;
+}
+
+function times(n) {
+  return `×${Number(n).toFixed(2).replace(/\.?0+$/, '')}`;
+}
+
+const SCAN_READ = ['off', 'HP', 'name', 'value', 'full'];
+
 export const BASE_SHARDS = 2;
 
 export function richnessMult(level) {
@@ -69,7 +79,7 @@ export const UPGRADE_DEFS = [
     scale: 1.24,
     maxLevel: 80,
     effect: (level) => tapDamageAt(level),
-    describe: (level) => `Laser damage: ${tapDamageAt(level)}`
+    describe: (level) => `${tapDamageAt(level)}`
   }),
   u({
     id: 'faster_shots',
@@ -80,7 +90,7 @@ export const UPGRADE_DEFS = [
     scale: 1.3,
     maxLevel: 30,
     effect: (level) => tapIntervalAt(level),
-    describe: (level) => `Wait between shots: ${tapIntervalAt(level).toFixed(2)} s`
+    describe: (level) => `${tapIntervalAt(level).toFixed(2)}s`
   }),
   u({
     id: 'easier_aim',
@@ -91,7 +101,7 @@ export const UPGRADE_DEFS = [
     scale: 1.32,
     maxLevel: 18,
     effect: (level) => 36 + level * 9,
-    describe: (level) => `You can miss by more (reach ${36 + level * 9})`
+    describe: (level) => `${36 + level * 9}`
   }),
   u({
     id: 'wind_up',
@@ -103,12 +113,7 @@ export const UPGRADE_DEFS = [
     scale: 1.3,
     maxLevel: 16,
     effect: (level) => (level <= 0 ? 0 : level * 0.09),
-    describe: (level) =>
-      level <= 0
-        ? 'Wait after the meter fills — the next shot hits harder'
-        : `Hold the ready meter: +${(level * 9).toFixed(0)}%/s · cap +${Math.round(
-            Math.min(1.45, 0.22 + level * 0.08) * 100
-          )}%`
+    describe: (level) => (level <= 0 ? 'off' : `+${(level * 9).toFixed(0)}%/s`)
   }),
   u({
     id: 'early_shards',
@@ -121,14 +126,7 @@ export const UPGRADE_DEFS = [
     maxLevel: 22,
     effect: (level) => (level <= 0 ? 0 : Math.min(0.64, 0.11 + (level - 1) * 0.025)),
     describe: (level) =>
-      level <= 0
-        ? 'Off — shards only drop when a rock breaks'
-        : `${(Math.min(0.64, 0.11 + (level - 1) * 0.025) * 100).toFixed(0)}% chance while shooting · ${
-            1 + Math.floor((level - 1) / 6)
-          } shard${1 + Math.floor((level - 1) / 6) === 1 ? '' : 's'} · each worth ×${(
-            0.4 +
-            (level - 1) * 0.12
-          ).toFixed(2)}`
+      level <= 0 ? 'off' : pct(Math.min(0.64, 0.11 + (level - 1) * 0.025))
   }),
   u({
     id: 'lucky_hits',
@@ -139,11 +137,11 @@ export const UPGRADE_DEFS = [
     scale: 1.36,
     maxLevel: 20,
     effect: (level) => Math.min(0.58, level * 0.028),
-    describe: (level) => `Lucky hit chance: ${(Math.min(0.58, level * 0.028) * 100).toFixed(1)}%`
+    describe: (level) => pct(Math.min(0.58, level * 0.028), 1)
   }),
   u({
     id: 'harder_lucky_laser',
-    name: 'Harder Lucky Lasers',
+    name: 'Lucky Power',
     tab: 'tap',
     group: 'Lucky Shots',
     requires: { id: 'lucky_hits', level: 2 },
@@ -151,7 +149,7 @@ export const UPGRADE_DEFS = [
     scale: 1.38,
     maxLevel: 16,
     effect: (level) => 2.6 + level * 0.16,
-    describe: (level) => `Lucky laser hits deal ${Math.round((2.6 + level * 0.16) * 100)}%`
+    describe: (level) => `${Math.round((2.6 + level * 0.16) * 100)}%`
   }),
   u({
     id: 'shockwave',
@@ -162,7 +160,7 @@ export const UPGRADE_DEFS = [
     scale: 1.38,
     maxLevel: 15,
     effect: (level) => Math.min(0.72, level * 0.046),
-    describe: (level) => `Nearby rocks take ${(Math.min(0.72, level * 0.046) * 100).toFixed(0)}% extra`
+    describe: (level) => pct(Math.min(0.72, level * 0.046))
   }),
   u({
     id: 'combo_bonus',
@@ -173,7 +171,7 @@ export const UPGRADE_DEFS = [
     scale: 1.4,
     maxLevel: 12,
     effect: (level) => 0.07 + level * 0.042,
-    describe: (level) => `Each tap in a row: +${((0.07 + level * 0.042) * 100).toFixed(0)}%`
+    describe: (level) => `+${pct(0.07 + level * 0.042)}`
   }),
   u({
     id: 'combo_window',
@@ -185,11 +183,11 @@ export const UPGRADE_DEFS = [
     scale: 1.36,
     maxLevel: 12,
     effect: (level) => 1.4 + level * 0.22,
-    describe: (level) => `Keep a combo for ${(1.4 + level * 0.22).toFixed(1)} s`
+    describe: (level) => `${(1.4 + level * 0.22).toFixed(1)}s`
   }),
   u({
     id: 'tough_rock_laser',
-    name: 'Tough-Rock Laser',
+    name: 'Tough Rocks',
     tab: 'tap',
     group: 'Big Laser',
     requires: { id: 'laser_power', level: 4 },
@@ -197,7 +195,7 @@ export const UPGRADE_DEFS = [
     scale: 1.37,
     maxLevel: 16,
     effect: (level) => 1 + level * 0.07,
-    describe: (level) => `Extra vs big rocks: ×${(1 + level * 0.07).toFixed(2)}`
+    describe: (level) => times(1 + level * 0.07)
   }),
   u({
     id: 'extra_shard',
@@ -209,10 +207,7 @@ export const UPGRADE_DEFS = [
     scale: 1.39,
     maxLevel: 14,
     effect: (level) => Math.min(0.7, level * 0.048),
-    describe: (level) =>
-      level <= 0
-        ? 'Sometimes drops one more shard when Early Shards already popped one'
-        : `${(Math.min(0.7, level * 0.048) * 100).toFixed(0)}% chance of a bonus shard`
+    describe: (level) => (level <= 0 ? 'off' : pct(Math.min(0.7, level * 0.048)))
   }),
   u({
     id: 'charged_shot',
@@ -224,12 +219,11 @@ export const UPGRADE_DEFS = [
     scale: 1.41,
     maxLevel: 12,
     effect: (level) => (level <= 0 ? 0 : Math.max(4, 11 - level)),
-    describe: (level) =>
-      level <= 0 ? 'Every so often, a huge blast' : `Huge blast every ${Math.max(4, 11 - level)} shots (×3.1)`
+    describe: (level) => (level <= 0 ? 'off' : `/${Math.max(4, 11 - level)}`)
   }),
   u({
     id: 'overcharge_power',
-    name: 'Overcharge Power',
+    name: 'Overcharge',
     tab: 'tap',
     group: 'Big Laser',
     requires: { id: 'charged_shot', level: 1 },
@@ -237,11 +231,11 @@ export const UPGRADE_DEFS = [
     scale: 1.42,
     maxLevel: 10,
     effect: (level) => 3.1 + level * 0.28,
-    describe: (level) => `Charged blasts deal ×${(3.1 + level * 0.28).toFixed(2)}`
+    describe: (level) => times(3.1 + level * 0.28)
   }),
   u({
     id: 'wider_shockwave',
-    name: 'Wider Shockwave',
+    name: 'Shock Size',
     tab: 'tap',
     group: 'Big Laser',
     requires: { id: 'shockwave', level: 2 },
@@ -249,7 +243,7 @@ export const UPGRADE_DEFS = [
     scale: 1.4,
     maxLevel: 10,
     effect: (level) => 58 + level * 10,
-    describe: (level) => `Shockwave reach: ${58 + level * 10}`
+    describe: (level) => `${58 + level * 10}`
   }),
   u({
     id: 'two_rocks',
@@ -261,7 +255,7 @@ export const UPGRADE_DEFS = [
     scale: 1.44,
     maxLevel: 8,
     effect: (level) => Math.min(0.85, level * 0.1),
-    describe: (level) => `Second rock takes ${(Math.min(0.85, level * 0.1) * 100).toFixed(0)}%`
+    describe: (level) => pct(Math.min(0.85, level * 0.1))
   }),
 
   u({
@@ -273,7 +267,7 @@ export const UPGRADE_DEFS = [
     scale: 1.88,
     maxLevel: TUNING.probeCap,
     effect: (level) => probeSlots(level),
-    describe: (level) => `Drills you can fly at once: ${probeSlots(level)}`
+    describe: (level) => `${probeSlots(level)}`
   }),
   u({
     id: 'harder_hits',
@@ -284,7 +278,7 @@ export const UPGRADE_DEFS = [
     scale: 1.23,
     maxLevel: 80,
     effect: (level) => probeDamageAt(level),
-    describe: (level) => `Drill damage: ${probeDamageAt(level)}`
+    describe: (level) => `${probeDamageAt(level)}`
   }),
   u({
     id: 'tougher_drill',
@@ -295,7 +289,7 @@ export const UPGRADE_DEFS = [
     scale: 1.27,
     maxLevel: 40,
     effect: (level) => probeHullAt(level),
-    describe: (level) => `Health: ${probeHullAt(level)}`
+    describe: (level) => `${probeHullAt(level)}`
   }),
   u({
     id: 'faster_drills',
@@ -306,18 +300,18 @@ export const UPGRADE_DEFS = [
     scale: 1.2,
     maxLevel: 32,
     effect: (level) => probeSpeedAt(level),
-    describe: (level) => `Speed: ${probeSpeedAt(level)}`
+    describe: (level) => `${probeSpeedAt(level)}`
   }),
   u({
     id: 'cheaper_launches',
-    name: 'Cheaper Launches',
+    name: 'Launch Cost',
     tab: 'fleet',
     group: 'Drills',
     baseCost: 40,
     scale: 1.38,
     maxLevel: 18,
     effect: (level) => Math.min(0.72, level * 0.04),
-    describe: (level) => `Launch fee −${(Math.min(0.72, level * 0.04) * 100).toFixed(0)}%`
+    describe: (level) => `−${pct(Math.min(0.72, level * 0.04))}`
   }),
   u({
     id: 'softer_wear',
@@ -328,10 +322,7 @@ export const UPGRADE_DEFS = [
     scale: 1.33,
     maxLevel: 16,
     effect: (level) => Math.max(0.28, 1 - level * 0.045),
-    describe: (level) =>
-      level <= 0
-        ? "Take the rock's full punch"
-        : `Take ${(Math.max(0.28, 1 - level * 0.045) * 100).toFixed(0)}% of the rock's punch`
+    describe: (level) => pct(Math.max(0.28, 1 - level * 0.045))
   }),
   u({
     id: 'bouncy_armor',
@@ -342,11 +333,11 @@ export const UPGRADE_DEFS = [
     scale: 1.31,
     maxLevel: 14,
     effect: (level) => Math.min(0.995, 0.92 + level * 0.0055),
-    describe: (level) => `After a wall, keep ${(Math.min(0.995, 0.92 + level * 0.0055) * 100).toFixed(1)}% speed`
+    describe: (level) => `${(Math.min(0.995, 0.92 + level * 0.0055) * 100).toFixed(1)}%`
   }),
   u({
     id: 'lucky_drill_hits',
-    name: 'Lucky Drill Hits',
+    name: 'Drill Crits',
     tab: 'fleet',
     group: 'Lucky Drills',
     requires: { id: 'harder_hits', level: 3 },
@@ -355,13 +346,11 @@ export const UPGRADE_DEFS = [
     maxLevel: 20,
     effect: (level) => (level <= 0 ? 0 : Math.min(0.48, 0.07 + (level - 1) * 0.021)),
     describe: (level) =>
-      level <= 0
-        ? 'Off — drills have no lucky hits (laser lucky hits stay separate)'
-        : `Lucky drill chance: ${(Math.min(0.48, 0.07 + (level - 1) * 0.021) * 100).toFixed(0)}%`
+      level <= 0 ? 'off' : pct(Math.min(0.48, 0.07 + (level - 1) * 0.021))
   }),
   u({
     id: 'harder_lucky_hits',
-    name: 'Harder Lucky Hits',
+    name: 'Crit Power',
     tab: 'fleet',
     group: 'Lucky Drills',
     requires: { id: 'lucky_drill_hits', level: 2 },
@@ -369,7 +358,7 @@ export const UPGRADE_DEFS = [
     scale: 1.4,
     maxLevel: 16,
     effect: (level) => 1.85 + level * 0.15,
-    describe: (level) => `Lucky drill hits deal ${Math.round((1.85 + level * 0.15) * 100)}%`
+    describe: (level) => `${Math.round((1.85 + level * 0.15) * 100)}%`
   }),
   u({
     id: 'rebound',
@@ -382,9 +371,7 @@ export const UPGRADE_DEFS = [
     maxLevel: 14,
     effect: (level) => (level <= 0 ? 0 : Math.min(0.92, 0.18 + (level - 1) * 0.056)),
     describe: (level) =>
-      level <= 0
-        ? 'After a wall bounce, the next rock hit hits harder'
-        : `After a wall: +${(Math.min(0.92, 0.18 + (level - 1) * 0.056) * 100).toFixed(0)}% damage for 0.5s`
+      level <= 0 ? 'off' : `+${pct(Math.min(0.92, 0.18 + (level - 1) * 0.056))}`
   }),
   u({
     id: 'auto_launch',
@@ -397,9 +384,7 @@ export const UPGRADE_DEFS = [
     maxLevel: 16,
     effect: (level) => (level <= 0 ? 0 : Math.max(0.4, 11 - (level - 1) * 0.65)),
     describe: (level) =>
-      level <= 0
-        ? 'Locked until Drone License 3 — still pays each launch'
-        : `Launches a drill every ${Math.max(0.4, 11 - (level - 1) * 0.65).toFixed(2)} s (still pays)`
+      level <= 0 ? 'off' : `${Math.max(0.4, 11 - (level - 1) * 0.65).toFixed(1)}s`
   }),
   u({
     id: 'quicker_buy',
@@ -411,11 +396,11 @@ export const UPGRADE_DEFS = [
     scale: TUNING.manualLaunchScale,
     maxLevel: TUNING.manualLaunchMaxLevel,
     effect: (level) => manualLaunchDelayAt(level),
-    describe: (level) => `Wait after you buy a drill: ${manualLaunchDelayAt(level).toFixed(2)} s`
+    describe: (level) => `${manualLaunchDelayAt(level).toFixed(1)}s`
   }),
   u({
     id: 'two_at_once',
-    name: 'Two At Once',
+    name: 'Dual Launch',
     tab: 'fleet',
     group: 'Drill Extras',
     requires: { id: 'cheaper_launches', level: 5 },
@@ -423,8 +408,7 @@ export const UPGRADE_DEFS = [
     scale: 1.72,
     maxLevel: 8,
     effect: (level) => Math.min(0.5, level * 0.06),
-    describe: (level) =>
-      `${(Math.min(0.5, level * 0.06) * 100).toFixed(0)}% chance of a second drill (half the next fee)`
+    describe: (level) => pct(Math.min(0.5, level * 0.06))
   }),
   u({
     id: 'scrap_refund',
@@ -436,8 +420,7 @@ export const UPGRADE_DEFS = [
     scale: 1.35,
     maxLevel: 14,
     effect: (level) => Math.min(0.55, level * 0.04),
-    describe: (level) =>
-      `When a drill dies, get back ${(Math.min(0.55, level * 0.04) * 100).toFixed(0)}% of that fleet slot's fee`
+    describe: (level) => pct(Math.min(0.55, level * 0.04))
   }),
   u({
     id: 'self_repair',
@@ -449,7 +432,7 @@ export const UPGRADE_DEFS = [
     scale: 1.4,
     maxLevel: 12,
     effect: (level) => level * 1.8,
-    describe: (level) => `Heals ${(level * 1.8).toFixed(1)} health per second`
+    describe: (level) => `${(level * 1.8).toFixed(1)}/s`
   }),
   u({
     id: 'homing',
@@ -461,7 +444,7 @@ export const UPGRADE_DEFS = [
     scale: 1.38,
     maxLevel: 12,
     effect: (level) => Math.min(0.55, level * 0.045),
-    describe: (level) => `Steers toward rocks: ${(Math.min(0.55, level * 0.045) * 100).toFixed(0)}%`
+    describe: (level) => pct(Math.min(0.55, level * 0.045))
   }),
   u({
     id: 'jump_hit',
@@ -473,7 +456,7 @@ export const UPGRADE_DEFS = [
     scale: 1.42,
     maxLevel: 10,
     effect: (level) => Math.min(0.6, level * 0.055),
-    describe: (level) => `A nearby rock takes ${(Math.min(0.6, level * 0.055) * 100).toFixed(0)}% extra`
+    describe: (level) => pct(Math.min(0.6, level * 0.055))
   }),
   u({
     id: 'heavy_nose',
@@ -485,7 +468,7 @@ export const UPGRADE_DEFS = [
     scale: 1.34,
     maxLevel: 12,
     effect: (level) => 8 + level * 0.45,
-    describe: (level) => `Bigger drill (easier rams): ${(8 + level * 0.45).toFixed(1)}`
+    describe: (level) => `${(8 + level * 0.45).toFixed(1)}`
   }),
 
   u({
@@ -497,7 +480,7 @@ export const UPGRADE_DEFS = [
     scale: 1.52,
     maxLevel: 12,
     effect: (level) => 1 + level,
-    describe: (level) => `Haulers you own: ${1 + level}`
+    describe: (level) => `${1 + level}`
   }),
   u({
     id: 'faster_haulers',
@@ -508,7 +491,7 @@ export const UPGRADE_DEFS = [
     scale: 1.22,
     maxLevel: 30,
     effect: (level) => haulerSpeedAt(level),
-    describe: (level) => `Speed: ${haulerSpeedAt(level)}`
+    describe: (level) => `${haulerSpeedAt(level)}`
   }),
   u({
     id: 'magnet_reach',
@@ -519,7 +502,7 @@ export const UPGRADE_DEFS = [
     scale: 1.28,
     maxLevel: 20,
     effect: (level) => 38 + level * 13,
-    describe: (level) => `Pick-up reach: ${38 + level * 13}`
+    describe: (level) => `${38 + level * 13}`
   }),
   u({
     id: 'tighter_turns',
@@ -531,7 +514,7 @@ export const UPGRADE_DEFS = [
     scale: 1.3,
     maxLevel: 14,
     effect: (level) => 7 + level * 1.1,
-    describe: (level) => `How fast they turn: ${(7 + level * 1.1).toFixed(1)}`
+    describe: (level) => `${(7 + level * 1.1).toFixed(1)}`
   }),
   u({
     id: 'bigger_load',
@@ -542,7 +525,7 @@ export const UPGRADE_DEFS = [
     scale: 1.34,
     maxLevel: 24,
     effect: (level) => 2 + level * 2,
-    describe: (level) => `Carries ${2 + level * 2} shards`
+    describe: (level) => `${2 + level * 2}`
   }),
   u({
     id: 'faster_dump',
@@ -553,33 +536,33 @@ export const UPGRADE_DEFS = [
     scale: 1.3,
     maxLevel: 18,
     effect: (level) => 5 + level * 5,
-    describe: (level) => `Dumps ${5 + level * 5} shards/s at the pad`
+    describe: (level) => `${5 + level * 5}/s`
   }),
   u({
     id: 'bigger_dump_zone',
-    name: 'Bigger Dump Zone',
+    name: 'Dump Zone',
     tab: 'haul',
     group: 'The Pad',
     baseCost: 48,
     scale: 1.32,
     maxLevel: 12,
     effect: (level) => 28 + level * 8,
-    describe: (level) => `Can dump this far from REFINERY: ${28 + level * 8}`
+    describe: (level) => `${28 + level * 8}`
   }),
   u({
     id: 'grab_the_rich_ones',
-    name: 'Grab The Rich Ones',
+    name: 'Rich First',
     tab: 'haul',
     group: 'The Pad',
     baseCost: 95,
     scale: 1.45,
     maxLevel: 8,
     effect: (level) => Math.min(1, level * 0.14),
-    describe: (level) => `Prefer pricey shards: ${(Math.min(1, level * 0.14) * 100).toFixed(0)}%`
+    describe: (level) => pct(Math.min(1, level * 0.14))
   }),
   u({
     id: 'squeeze_more_in',
-    name: 'Squeeze More In',
+    name: 'Overpack',
     tab: 'haul',
     group: 'Shortcuts',
     requires: { id: 'bigger_load', level: 4 },
@@ -587,7 +570,7 @@ export const UPGRADE_DEFS = [
     scale: 1.4,
     maxLevel: 12,
     effect: (level) => level * 0.1,
-    describe: (level) => `Extra space: +${Math.round(level * 10)}%`
+    describe: (level) => `+${Math.round(level * 10)}%`
   }),
   u({
     id: 'rush_home',
@@ -599,11 +582,11 @@ export const UPGRADE_DEFS = [
     scale: 1.34,
     maxLevel: 12,
     effect: (level) => 1 + level * 0.09,
-    describe: (level) => `Faster when heading to dump: ×${(1 + level * 0.09).toFixed(2)}`
+    describe: (level) => times(1 + level * 0.09)
   }),
   u({
     id: 'magnet_at_the_pad',
-    name: 'Magnet At The Pad',
+    name: 'Pad Magnet',
     tab: 'haul',
     group: 'Shortcuts',
     requires: { id: 'magnet_reach', level: 3 },
@@ -611,7 +594,7 @@ export const UPGRADE_DEFS = [
     scale: 1.36,
     maxLevel: 10,
     effect: (level) => level * 0.16,
-    describe: (level) => `Stronger magnet near REFINERY: +${Math.round(level * 16)}%`
+    describe: (level) => `+${Math.round(level * 16)}%`
   }),
   u({
     id: 'better_ore',
@@ -622,7 +605,7 @@ export const UPGRADE_DEFS = [
     scale: 1.38,
     maxLevel: 80,
     effect: (level) => 1 + level * 0.32,
-    describe: (level) => `Ore on the field is worth ×${(1 + level * 0.32).toFixed(2)}`
+    describe: (level) => times(1 + level * 0.32)
   }),
   u({
     id: 'richness',
@@ -633,7 +616,7 @@ export const UPGRADE_DEFS = [
     scale: 1.36,
     maxLevel: 15,
     effect: (level) => richnessMult(level),
-    describe: (level) => `${shardsOnBreak(level)} shards when a rock breaks`
+    describe: (level) => `${shardsOnBreak(level)}`
   }),
   u({
     id: 'rarer_rocks',
@@ -644,34 +627,22 @@ export const UPGRADE_DEFS = [
     scale: 1.42,
     maxLevel: 10,
     effect: (level) => Math.min(0.38, level * 0.038),
-    describe: (level) =>
-      level <= 0
-        ? 'Normal mix of rocks'
-        : `Fancy rocks +${(Math.min(0.38, level * 0.038) * 100).toFixed(0)}%`
+    describe: (level) => `+${pct(Math.min(0.38, level * 0.038))}`
   }),
   u({
     id: 'rock_scanner',
-    name: 'Rock Scanner',
+    name: 'Scanner',
     tab: 'scan',
     group: 'The Field',
     baseCost: 55,
     scale: 1.55,
     maxLevel: 4,
     effect: (level) => level,
-    describe: (level) =>
-      level <= 0
-        ? 'HP bars only after you chip a rock'
-        : level === 1
-          ? 'Always show rock HP'
-          : level === 2
-            ? 'HP + rock names'
-            : level === 3
-              ? 'HP, names, and shard value'
-              : 'Full readout: HP, name, value, and bite'
+    describe: (level) => SCAN_READ[Math.min(4, Math.max(0, level))]
   }),
   u({
     id: 'claim_elites',
-    name: 'Claim Elites',
+    name: 'Elites',
     tab: 'scan',
     group: 'The Field',
     requires: { id: 'more_rocks', level: 2 },
@@ -679,8 +650,7 @@ export const UPGRADE_DEFS = [
     scale: 1.44,
     maxLevel: 12,
     effect: (level) => 0.014 + level * 0.022,
-    describe: (level) =>
-      `Elite rocks: ${((0.014 + level * 0.022) * 100).toFixed(1)}% · fat HP, fat payout`
+    describe: (level) => pct(0.014 + level * 0.022, 1)
   }),
   u({
     id: 'fracture_plan',
@@ -693,7 +663,7 @@ export const UPGRADE_DEFS = [
     scale: 1.38,
     maxLevel: 10,
     effect: (level) => 1 + level * 0.12,
-    describe: (level) => `Extra shards: ×${(1 + level * 0.12).toFixed(2)}`
+    describe: (level) => times(1 + level * 0.12)
   }),
   u({
     id: 'more_rocks',
@@ -704,7 +674,7 @@ export const UPGRADE_DEFS = [
     scale: TUNING.densityScale,
     maxLevel: TUNING.fieldCap - TUNING.startRocks,
     effect: (level) => fieldRocks(level),
-    describe: (level) => `Rocks on the field: ${fieldRocks(level)} / ${TUNING.fieldCap}`
+    describe: (level) => `${fieldRocks(level)}`
   }),
   u({
     id: 'rocks_sooner',
@@ -715,7 +685,7 @@ export const UPGRADE_DEFS = [
     scale: TUNING.spawnScale,
     maxLevel: TUNING.spawnMaxLevel,
     effect: (level) => spawnDelay(level),
-    describe: (level) => `New rock every ${spawnDelay(level).toFixed(2)} s`
+    describe: (level) => `${spawnDelay(level).toFixed(2)}s`
   }),
   u({
     id: 'bigger_field',
@@ -726,7 +696,7 @@ export const UPGRADE_DEFS = [
     scale: TUNING.surveyScale,
     maxLevel: TUNING.surveyMaxLevel,
     effect: (level) => fieldSize(level),
-    describe: (level) => `Field size: ${fieldSize(level)}×${fieldSize(level)}`
+    describe: (level) => `${fieldSize(level)}`
   }),
   u({
     id: 'faster_drift',
@@ -738,13 +708,12 @@ export const UPGRADE_DEFS = [
     scale: 1.4,
     maxLevel: 8,
     effect: (level) => level * 12,
-    describe: (level) =>
-      level <= 0 ? 'Rocks drift at their normal speed' : `Rocks drift faster: +${level * 12}`
+    describe: (level) => (level <= 0 ? 'off' : `+${level * 12}`)
   }),
 
   u({
     id: 'keep_cash_on_warp',
-    name: 'Keep Cash On Warp',
+    name: 'Salvage',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -752,11 +721,11 @@ export const UPGRADE_DEFS = [
     scale: 1.55,
     maxLevel: 10,
     effect: (level) => Math.min(0.55, level * 0.055),
-    describe: (level) => `Keep ${(Math.min(0.55, level * 0.055) * 100).toFixed(0)}% of your cash when you warp`
+    describe: (level) => pct(Math.min(0.55, level * 0.055))
   }),
   u({
     id: 'forever_laser',
-    name: 'Forever Laser',
+    name: 'Laser',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -764,11 +733,11 @@ export const UPGRADE_DEFS = [
     scale: 1.48,
     maxLevel: 15,
     effect: (level) => level * 2,
-    describe: (level) => `Laser damage that survives warps: +${level * 2}`
+    describe: (level) => `+${level * 2}`
   }),
   u({
     id: 'forever_cargo',
-    name: 'Forever Cargo',
+    name: 'Cargo',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -776,7 +745,7 @@ export const UPGRADE_DEFS = [
     scale: 1.5,
     maxLevel: 8,
     effect: (level) => level,
-    describe: (level) => `Extra cargo that survives warps: +${level}`
+    describe: (level) => `+${level}`
   }),
   u({
     id: 'night_shift',
@@ -788,12 +757,11 @@ export const UPGRADE_DEFS = [
     scale: 1.52,
     maxLevel: 12,
     effect: (level) => (level <= 0 ? 0.1 : 0.28 + level * 0.055),
-    describe: (level) =>
-      `Earn this much while the game is closed: ${((level <= 0 ? 0.1 : 0.28 + level * 0.055) * 100).toFixed(0)}%`
+    describe: (level) => pct(level <= 0 ? 0.1 : 0.28 + level * 0.055)
   }),
   u({
     id: 'warp_bonus_cash',
-    name: 'Warp Bonus Cash',
+    name: 'Warp Cash',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -802,13 +770,11 @@ export const UPGRADE_DEFS = [
     maxLevel: 8,
     effect: (level) => Math.floor(20 * Math.pow(2.1, level)),
     describe: (level) =>
-      level <= 0
-        ? 'No extra cash when you warp'
-        : `Cash gift on warp: $${Math.floor(20 * Math.pow(2.1, level)).toLocaleString('en-US')}`
+      level <= 0 ? 'off' : `$${Math.floor(20 * Math.pow(2.1, level)).toLocaleString('en-US')}`
   }),
   u({
     id: 'forever_drill_health',
-    name: 'Forever Drill Health',
+    name: 'Drill HP',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -816,11 +782,11 @@ export const UPGRADE_DEFS = [
     scale: 1.5,
     maxLevel: 12,
     effect: (level) => level * 8,
-    describe: (level) => `Drill health that survives warps: +${level * 8}`
+    describe: (level) => `+${level * 8}`
   }),
   u({
     id: 'forever_drill_speed',
-    name: 'Forever Drill Speed',
+    name: 'Drill Speed',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -828,11 +794,11 @@ export const UPGRADE_DEFS = [
     scale: 1.5,
     maxLevel: 12,
     effect: (level) => level * 6,
-    describe: (level) => `Drill speed that survives warps: +${level * 6}`
+    describe: (level) => `+${level * 6}`
   }),
   u({
     id: 'forever_lucky_drills',
-    name: 'Forever Lucky Drills',
+    name: 'Drill Luck',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -840,11 +806,11 @@ export const UPGRADE_DEFS = [
     scale: 1.52,
     maxLevel: 12,
     effect: (level) => level * 0.012,
-    describe: (level) => `Lucky drill chance that survives warps: +${(level * 1.2).toFixed(1)}%`
+    describe: (level) => `+${(level * 1.2).toFixed(1)}%`
   }),
   u({
     id: 'forever_magnet',
-    name: 'Forever Magnet',
+    name: 'Magnet',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -852,7 +818,7 @@ export const UPGRADE_DEFS = [
     scale: 1.48,
     maxLevel: 10,
     effect: (level) => level * 5,
-    describe: (level) => `Magnet reach that survives warps: +${level * 5}`
+    describe: (level) => `+${level * 5}`
   }),
   u({
     id: 'better_pay',
@@ -864,11 +830,11 @@ export const UPGRADE_DEFS = [
     scale: 1.54,
     maxLevel: 12,
     effect: (level) => 1 + level * 0.08,
-    describe: (level) => `REFINERY pays ×${(1 + level * 0.08).toFixed(2)} per ore`
+    describe: (level) => times(1 + level * 0.08)
   }),
   u({
     id: 'cheaper_next_sector',
-    name: 'Cheaper Next Sector',
+    name: 'Warp Cost',
     tab: 'sector',
     group: 'Keep Forever',
     permanent: true,
@@ -876,7 +842,7 @@ export const UPGRADE_DEFS = [
     scale: 1.56,
     maxLevel: 8,
     effect: (level) => Math.min(0.4, level * 0.05),
-    describe: (level) => `Need ${(Math.min(0.4, level * 0.05) * 100).toFixed(0)}% less ore to unlock the next sector`
+    describe: (level) => `−${pct(Math.min(0.4, level * 0.05))}`
   })
 ];
 
